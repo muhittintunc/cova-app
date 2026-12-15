@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use cova_core::clipboard::{ClipHistory, ClipItem, ClipboardView, Decision, decide, parse_pinned};
 use cova_core::fsutil::write_atomic;
+use cova_core::license::Feature;
 use cova_core::model::NotificationKind;
 use cova_core::shelf::{
     DroppedContent, NewShelfItem, Shelf, ShelfItem, fragment_file_name, plan_drop,
@@ -428,6 +429,14 @@ pub fn start(app: &AppHandle) {
                     ShelfDropEvent::Leave => emit(&app, "shelf://drag", json!({ "active": false })),
                     ShelfDropEvent::Drop(content) => {
                         emit(&app, "shelf://drag", json!({ "active": false }));
+                        if crate::license::require(&app, Feature::DropShelf).is_err() {
+                            emit(
+                                &app,
+                                "shelf://rejected",
+                                json!({ "reason": "pro_required" }),
+                            );
+                            continue;
+                        }
                         match p.accept_drop(content) {
                             Ok(()) => emit_shelf(&app),
                             Err(reason) => {
@@ -539,6 +548,7 @@ pub fn shelf_clear(app: AppHandle) -> Vec<ShelfItem> {
 /// Metin veya bağlantıyı rafa ekler (arayüzdeki HTML5 bırakma ve geliştirme modu).
 #[tauri::command]
 pub fn shelf_add_text(app: AppHandle, text: String) -> CmdResult<Vec<ShelfItem>> {
+    crate::license::require(&app, Feature::DropShelf)?;
     let p = productivity(&app);
     p.accept_drop(DroppedContent::Text(text))
         .map_err(|r| CommandError::Invalid(format!("raf reddetti: {r}")))?;
@@ -549,6 +559,7 @@ pub fn shelf_add_text(app: AppHandle, text: String) -> CmdResult<Vec<ShelfItem>>
 /// Öğeyi panoya kopyalar: dosyalar `CF_HDROP`, metin ve bağlantılar `CF_UNICODETEXT`.
 #[tauri::command]
 pub async fn shelf_copy(app: AppHandle, id: u64) -> CmdResult<()> {
+    crate::license::require(&app, Feature::DropShelf)?;
     let p = productivity(&app);
     let item = p.shelf_item(id)?;
     let clipboard = Arc::clone(&app.state::<AppState>().services.clipboard);
@@ -583,6 +594,7 @@ fn read_fragment_text(item: &ShelfItem) -> CmdResult<String> {
 /// Cova'dan başka bir uygulamaya yerel sürükleme (OLE `DoDragDrop`).
 #[tauri::command]
 pub fn shelf_start_drag_out(app: AppHandle, id: u64) -> CmdResult<()> {
+    crate::license::require(&app, Feature::DropShelf)?;
     let item = productivity(&app).shelf_item(id)?;
     start_drag_out(&app, PathBuf::from(item.path))
 }
@@ -663,6 +675,7 @@ pub fn clipboard_list(app: AppHandle) -> ClipboardView {
 
 #[tauri::command]
 pub fn clipboard_pin(app: AppHandle, id: u64, pinned: bool) -> CmdResult<ClipboardView> {
+    crate::license::require(&app, Feature::ClipboardHistory)?;
     let state = app.state::<AppState>();
     let p = &state.productivity;
     if !p.clips.lock().set_pinned(id, pinned) {
@@ -711,6 +724,7 @@ async fn write_clip(app: &AppHandle, item: &ClipItem) -> CmdResult<()> {
 
 #[tauri::command]
 pub async fn clipboard_copy(app: AppHandle, id: u64) -> CmdResult<()> {
+    crate::license::require(&app, Feature::ClipboardHistory)?;
     let item = productivity(&app).clip(id)?;
     write_clip(&app, &item).await
 }
@@ -720,6 +734,7 @@ pub async fn clipboard_copy(app: AppHandle, id: u64) -> CmdResult<()> {
 /// Hızlı Not açıksa önce odak geri verilir.
 #[tauri::command]
 pub async fn clipboard_paste(app: AppHandle, id: u64) -> CmdResult<()> {
+    crate::license::require(&app, Feature::ClipboardHistory)?;
     let item = productivity(&app).clip(id)?;
     write_clip(&app, &item).await?;
     if productivity(&app).scratch.open.load(Ordering::Relaxed) {

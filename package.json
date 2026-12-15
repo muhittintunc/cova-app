@@ -16,7 +16,7 @@
     "build:extension": "node extensions/cova-claude-bridge/build.mjs"
   },
   "dependencies": {
-    "@tauri-apps/api": "~2.13.0",
+    "@tauri-apps/api": "~2.12.5",
     "i18next": "^27.0.0",
     "lucide-react": "^1.92.0",
     "motion": "^15.0.0",

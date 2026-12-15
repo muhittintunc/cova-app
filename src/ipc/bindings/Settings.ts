@@ -9,8 +9,10 @@ import type { FullscreenSettings } from "./FullscreenSettings";
 import type { GeneralSettings } from "./GeneralSettings";
 import type { LicenseSettings } from "./LicenseSettings";
 import type { ModuleConfig } from "./ModuleConfig";
+import type { OnboardingSettings } from "./OnboardingSettings";
 import type { ScratchpadSettings } from "./ScratchpadSettings";
 import type { ShelfSettings } from "./ShelfSettings";
 import type { SystemSettings } from "./SystemSettings";
+import type { UpdateSettings } from "./UpdateSettings";
 
-export type Settings = { schemaVersion: number, general: GeneralSettings, appearance: AppearanceSettings, modules: Array<ModuleConfig>, ai: AiSettings, bridge: BridgeSettings, shelf: ShelfSettings, system: SystemSettings, fullscreen: FullscreenSettings, focus: FocusSettings, clipboard: ClipboardSettings, scratchpad: ScratchpadSettings, license: LicenseSettings, developer: DeveloperSettings, };
+export type Settings = { schemaVersion: number, general: GeneralSettings, appearance: AppearanceSettings, modules: Array<ModuleConfig>, ai: AiSettings, bridge: BridgeSettings, shelf: ShelfSettings, system: SystemSettings, fullscreen: FullscreenSettings, focus: FocusSettings, clipboard: ClipboardSettings, scratchpad: ScratchpadSettings, license: LicenseSettings, onboarding: OnboardingSettings, updates: UpdateSettings, developer: DeveloperSettings, };

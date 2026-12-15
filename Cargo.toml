@@ -32,6 +32,8 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 sha2 = "0.11"
 getrandom = "0.3"
+# Faz 5 (§12.4): yerel geliştirici anahtarının Ed25519 imza doğrulaması.
+ed25519-dalek = { version = "3", default-features = false, features = ["fast"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { run } from "../../app/bridge";
 import { commands } from "../../ipc/commands";
+import { describeError, lockedFeature } from "../../lib/errors";
 import { AiPanel } from "../../modules/ai/AiPanel";
 import { ClipboardPanel } from "../../modules/clipboard/ClipboardPanel";
 import { FocusPanel } from "../../modules/focus/FocusPanel";
@@ -94,7 +95,9 @@ export function ExpandedView() {
         )}
         {error !== null && (
           <span role="alert" className="truncate text-[#f43f5e]">
-            {t("errors.command", { message: error })}
+            {lockedFeature(error)
+              ? describeError(error, t)
+              : t("errors.command", { message: error })}
           </span>
         )}
       </div>

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "general": {
     "language": "tr",
     "autostart": false,
@@ -95,7 +95,15 @@
     "shortcut": "Alt+Shift+N"
   },
   "license": {
-    "devUnlock": false
+    "devUnlock": false,
+    "keyHint": null
+  },
+  "onboarding": {
+    "completed": false
+  },
+  "updates": {
+    "autoCheck": true,
+    "lastCheckUnixS": null
   },
   "developer": {
     "mockScenario": "busy"

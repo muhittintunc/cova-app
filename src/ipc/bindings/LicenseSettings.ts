@@ -2,6 +2,11 @@
 
 export type LicenseSettings = { 
 /**
- * Dev/Owner Unlock (onaylı ek, §12.4). Faz 5'te lisans ekranına bağlanır.
+ * Dev/Owner Unlock (onaylı ek, §12.4): Ayarlar > Lisans'taki tek tık kilit açma.
  */
-devUnlock: boolean, };
+devUnlock: boolean, 
+/**
+ * Kasadaki geliştirici anahtarının son 4 karakteri (şema v6). Anahtarın
+ * kendisi yalnızca işletim sistemi kasasında durur.
+ */
+keyHint: string | null, };

@@ -19,12 +19,13 @@ import { type DragEvent, type PointerEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { run } from "../../app/bridge";
 import { IconButton } from "../../components/ui/IconButton";
+import { ProLock } from "../../components/ui/ProLock";
 import { locale } from "../../i18n";
 import type { ShelfItem } from "../../ipc/bindings/ShelfItem";
 import type { ShelfKind } from "../../ipc/bindings/ShelfKind";
 import { commands } from "../../ipc/commands";
 import { formatBytes } from "../../lib/format";
-import { useDataStore } from "../../stores/data";
+import { useDataStore, useHasFeature } from "../../stores/data";
 import { useIslandStore } from "../../stores/island";
 import { useProductivityStore } from "../../stores/productivity";
 
@@ -119,7 +120,7 @@ function ShelfRow({ item }: { item: ShelfItem }) {
   );
 }
 
-export function ShelfPanel() {
+function ShelfPanelBody() {
   const { t } = useTranslation();
   const items = useProductivityStore((s) => s.shelf);
   const oleActive = useProductivityStore((s) => s.shelfDragActive);
@@ -192,4 +193,9 @@ export function ShelfPanel() {
       )}
     </div>
   );
+}
+
+export function ShelfPanel() {
+  const allowed = useHasFeature("drop_shelf");
+  return allowed ? <ShelfPanelBody /> : <ProLock feature="drop_shelf" />;
 }

@@ -44,6 +44,7 @@ export async function startBridge(): Promise<Unlisten> {
     subscribe("system://hud", (e) => useDataStore.getState().showHud(e)),
     subscribe("settings://changed", (settings) => data.patch({ settings })),
     subscribe("dev://scenario", (scenario) => data.patch({ scenario })),
+    subscribe("license://changed", (license) => data.patch({ license })),
   ]);
 
   const [snapshot, settings, appInfo, bridge] = await Promise.all([
@@ -54,6 +55,13 @@ export async function startBridge(): Promise<Unlisten> {
   ]);
   data.applySnapshot(snapshot);
   data.patch({ settings, appInfo, bridge });
+  // Lisans okunamazsa (eski çekirdek, test) arayüz kilit göstermez; Rust yine denetler.
+  commands
+    .licenseState()
+    .then((license) => {
+      useDataStore.getState().patch({ license });
+    })
+    .catch(reportError);
   island.setLayout(snapshot.layout);
   const stopProductivity = await startProductivity();
 

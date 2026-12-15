@@ -62,6 +62,7 @@ pub fn ai_admin_key_stored(state: State<'_, AppState>) -> CmdResult<bool> {
 /// durumda açıklayıcı bir hata döner ve hiçbir şey kaydedilmez.
 #[tauri::command]
 pub fn ai_set_admin_key(app: AppHandle, key: String) -> CmdResult<()> {
+    crate::license::require(&app, cova_core::license::Feature::AiAdminApi)?;
     let key = check_admin_key(&key).map_err(|m| CommandError::Invalid(m.to_owned()))?;
     let state = app.state::<AppState>();
     state.services.secrets.set(SECRET_NAME, &key)?;

@@ -1,6 +1,7 @@
 //! Komutların arayüze döndürdüğü hata tipi. Arayüz bunu düz metin olarak alır.
 
 use cova_core::CoreError;
+use cova_core::license::Feature;
 use cova_platform::PlatformError;
 use serde::{Serialize, Serializer};
 
@@ -17,6 +18,19 @@ pub enum CommandError {
     Invalid(String),
     #[error("tarayıcı köprüsü: {0}")]
     Bridge(String),
+    /// Arayüz `pro_required:<özellik>` önekini tanır ve Pro rozetini gösterir.
+    #[error("pro_required:{}", feature_key(*.0))]
+    Locked(Feature),
+    /// Arayüz `license_error:<neden>` önekini çevirir.
+    #[error("license_error:{0}")]
+    License(&'static str),
+}
+
+fn feature_key(f: Feature) -> String {
+    serde_json::to_value(f)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
 }
 
 impl From<tauri::Error> for CommandError {

@@ -14,10 +14,12 @@ pub mod fsutil;
 pub mod fullscreen;
 pub mod hud;
 pub mod island;
+pub mod license;
 pub mod model;
 pub mod palette;
 pub mod settings;
 pub mod shelf;
 pub mod shortcut;
+pub mod update;
 
 pub use error::CoreError;

@@ -1,0 +1,209 @@
+/** Faz 5 arayüz testleri: Ayarlar Stüdyosu, Pro kilidi, lisans ve ilk açılış. */
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { i18n } from "../i18n";
+import { setTransport } from "../ipc/transport";
+import { initialData, useDataStore } from "../stores/data";
+import {
+  FakeTransport,
+  freeLicense,
+  proLicense,
+  settingsFixture,
+} from "../test/fakeTransport";
+import { STEPS } from "./Onboarding";
+import { confirmDialog } from "./sections/License";
+import { SettingsApp } from "./SettingsApp";
+import { parseRoute, useStudio } from "./store";
+
+let fake: FakeTransport;
+const realAsk = confirmDialog.ask;
+
+function resetStudio() {
+  useStudio.setState({
+    route: "general",
+    settings: null,
+    license: null,
+    appInfo: null,
+    update: null,
+    error: null,
+    savedAt: null,
+  });
+}
+
+async function mount(hash = "#/general") {
+  window.history.replaceState(null, "", hash);
+  render(
+    <I18nextProvider i18n={i18n}>
+      <SettingsApp />
+    </I18nextProvider>,
+  );
+  await screen.findByRole(hash === "#/onboarding" ? "heading" : "navigation");
+}
+
+beforeEach(async () => {
+  fake = new FakeTransport();
+  setTransport(fake);
+  resetStudio();
+  useDataStore.setState(initialData);
+  await i18n.changeLanguage("tr");
+});
+
+afterEach(() => {
+  confirmDialog.ask = realAsk;
+  window.history.replaceState(null, "", "#/");
+});
+
+describe("parseRoute", () => {
+  it("bilinen bölümleri ve ilk açılışı tanır", () => {
+    expect(parseRoute("#/license")).toBe("license");
+    expect(parseRoute("#/onboarding")).toBe("onboarding");
+    expect(parseRoute("#/ai?x=1")).toBe("ai");
+  });
+  it("bilinmeyeni Genel'e düşürür", () => {
+    expect(parseRoute("")).toBe("general");
+    expect(parseRoute("#/yok")).toBe("general");
+  });
+});
+
+describe("Ayarlar Stüdyosu", () => {
+  it("pencereyi işaretler, adresteki bölümü açar ve gezinir", async () => {
+    await mount("#/license");
+    expect(document.documentElement.dataset.window).toBe("settings");
+    expect(
+      screen.getByRole("button", { name: /Lisans/, current: "page" }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Görünüm/ }));
+    expect(useStudio.getState().route).toBe("appearance");
+    expect(window.location.hash).toBe("#/appearance");
+  });
+
+  it("Rust'tan gelen gezinme olayıyla bölüm değiştirir", async () => {
+    await mount();
+    act(() => {
+      fake.emit("settings://navigate", "about");
+    });
+    expect(useStudio.getState().route).toBe("about");
+  });
+
+  it("ücretsiz sürümde Pro temaları kilitler", async () => {
+    await mount("#/appearance");
+    const radios = screen.getAllByRole("radio");
+    const locked = radios.filter((r) => (r as HTMLButtonElement).disabled);
+    const open = radios.filter((r) => !(r as HTMLButtonElement).disabled);
+    expect(open).toHaveLength(2);
+    expect(locked.length).toBeGreaterThan(0);
+  });
+
+  it("Pro kilidi açılınca tüm temalar seçilebilir", async () => {
+    fake.reply("license_state", proLicense);
+    await mount("#/appearance");
+    for (const r of screen.getAllByRole("radio")) {
+      expect((r as HTMLButtonElement).disabled).toBe(false);
+    }
+  });
+
+  it("kilitli ayara dokununca Rust'ın hatasını anlaşılır gösterir", async () => {
+    fake.reply("settings_update", new Error("pro_required:drop_shelf"));
+    await mount();
+    await act(async () => {
+      await useStudio.getState().save({ general: { autoHide: true } });
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Drop Shelf");
+    // Reddedilen yamadan sonra gerçek durum yeniden okunur.
+    expect(fake.called("settings_get").length).toBeGreaterThan(1);
+  });
+
+  it("kayıttan sonra Kaydedildi yazar", async () => {
+    fake.reply("settings_update", settingsFixture);
+    await mount();
+    await act(async () => {
+      await useStudio.getState().save({ general: { autoHide: true } });
+    });
+    expect(await screen.findByText("Kaydedildi")).toBeTruthy();
+  });
+});
+
+describe("Lisans", () => {
+  it("geliştirici kilidi onay ister; vazgeçilirse komut gitmez", async () => {
+    confirmDialog.ask = () => false;
+    await mount("#/license");
+    fireEvent.click(
+      screen.getByRole("switch", { name: /Tüm Pro özellikleri aç/ }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(fake.called("license_set_dev_unlock")).toHaveLength(0);
+  });
+
+  it("onaylanınca kilidi açar ve görünümü günceller", async () => {
+    confirmDialog.ask = () => true;
+    fake.reply("license_set_dev_unlock", proLicense);
+    await mount("#/license");
+    fireEvent.click(
+      screen.getByRole("switch", { name: /Tüm Pro özellikleri aç/ }),
+    );
+    await waitFor(() => {
+      expect(useStudio.getState().license?.entitlements.tier).toBe("pro");
+    });
+    expect(fake.called("license_set_dev_unlock")[0]?.args).toEqual({
+      on: true,
+    });
+  });
+
+  it("geçersiz anahtarın nedenini gösterir", async () => {
+    fake.reply("license_activate", new Error("license_error:bad_signature"));
+    await mount("#/license");
+    const input = screen.getByLabelText("Lisans anahtarı");
+    expect((input as HTMLInputElement).type).toBe("password");
+    fireEvent.change(input, { target: { value: "COVA-DEV-xyz" } });
+    fireEvent.submit(input.closest("form") as HTMLFormElement);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent.length).toBeGreaterThan(0);
+    expect(fake.called("license_activate")[0]?.args).toEqual({
+      key: "COVA-DEV-xyz",
+    });
+  });
+
+  it("saklı anahtarın yalnızca son karakterlerini gösterir", async () => {
+    fake.reply("license_state", { ...freeLicense, keyHint: "AB12" });
+    await mount("#/license");
+    expect(screen.getByText(/AB12/)).toBeTruthy();
+  });
+});
+
+describe("İlk açılış sihirbazı", () => {
+  it("tüm adımları gezip bitirir", async () => {
+    fake.reply("onboarding_finish", settingsFixture);
+    await mount("#/onboarding");
+    expect(screen.getByTestId("onboarding")).toBeTruthy();
+    for (let i = 0; i < STEPS.length - 1; i++) {
+      fireEvent.click(screen.getByRole("button", { name: "İleri" }));
+    }
+    expect(screen.queryByRole("button", { name: "Atla" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cova'yı kullanmaya başla" }));
+    await waitFor(() => {
+      expect(fake.called("onboarding_finish")).toHaveLength(1);
+    });
+  });
+
+  it("Atla ile hemen biter, Geri ile önceki adıma döner", async () => {
+    await mount("#/onboarding");
+    fireEvent.click(screen.getByRole("button", { name: "İleri" }));
+    expect(screen.getByText("Adım 2/7")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Geri" }));
+    expect(screen.getByText("Adım 1/7")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Atla" }));
+    await waitFor(() => {
+      expect(fake.called("onboarding_finish")).toHaveLength(1);
+    });
+  });
+});

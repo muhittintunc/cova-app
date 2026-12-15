@@ -18,9 +18,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { run } from "../../app/bridge";
 import { IconButton } from "../../components/ui/IconButton";
+import { ProLock } from "../../components/ui/ProLock";
 import type { ClipItem } from "../../ipc/bindings/ClipItem";
 import { commands } from "../../ipc/commands";
-import { useDataStore } from "../../stores/data";
+import { useDataStore, useHasFeature } from "../../stores/data";
 import { useProductivityStore } from "../../stores/productivity";
 
 /** Kara liste girdisini exe adına çevirir: boşlukları atar, küçük harfe çevirir, `.exe` ekler. */
@@ -163,7 +164,7 @@ function BlacklistEditor({ list }: { list: string[] }) {
   );
 }
 
-export function ClipboardPanel() {
+function ClipboardPanelBody() {
   const { t } = useTranslation();
   const view = useProductivityStore((s) => s.clipboard);
   const skipped = useProductivityStore((s) => s.clipSkipped);
@@ -243,4 +244,9 @@ export function ClipboardPanel() {
       </div>
     </div>
   );
+}
+
+export function ClipboardPanel() {
+  const allowed = useHasFeature("clipboard_history");
+  return allowed ? <ClipboardPanelBody /> : <ProLock feature="clipboard_history" />;
 }

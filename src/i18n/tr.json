@@ -9,7 +9,8 @@
     "reducedMotion": "Hareketi azalt",
     "quit": "Cova'dan çık",
     "hud": "Ses/parlaklık göstergesi",
-    "micMute": "Mikrofonu sustur"
+    "micMute": "Mikrofonu sustur",
+    "settings": "Ayarlar…"
   },
   "theme": {
     "obsidian_dark": "Obsidyen Koyu",
@@ -268,5 +269,185 @@
     "clickHint": "Yazmak için tıkla",
     "shortcut": "Kısayol",
     "shortcutFailed": "Kısayol kaydedilemedi"
+  },
+  "studio": {
+    "windowTitle": "Cova Ayarları",
+    "nav": {
+      "general": "Genel",
+      "appearance": "Görünüm",
+      "modules": "Modüller",
+      "ai": "AI ve köprü",
+      "shelf": "Raf",
+      "system": "Sistem",
+      "fullscreen": "Tam ekran",
+      "focus": "Odak",
+      "clipboard": "Pano",
+      "notes": "Hızlı not",
+      "license": "Lisans",
+      "about": "Hakkında"
+    },
+    "loading": "Ayarlar yükleniyor…",
+    "saved": "Kaydedildi",
+    "add": "Ekle",
+    "remove": "Kaldır",
+    "moveUp": "Yukarı taşı",
+    "moveDown": "Aşağı taşı",
+    "pro": "Pro",
+    "proLocked": "Bu ayar Pro sürümde açılır.",
+    "goLicense": "Lisansa git",
+    "general": {
+      "language": "Dil",
+      "autostart": "Windows açılışında başlat",
+      "autostartMismatch": "Windows kaydı ayarla uyuşmuyor; tekrar açıp kapatmayı dene.",
+      "monitor": "Adanın monitörü",
+      "monitorPrimary": "Ana monitör",
+      "monitorCursor": "İmlecin olduğu monitör",
+      "monitorPrimaryTag": "ana",
+      "topMargin": "Üst boşluk",
+      "widthScale": "Genişlik ölçeği",
+      "autoHide": "Boştayken gizle",
+      "reducedMotion": "Hareketi azalt"
+    },
+    "appearance": {
+      "theme": "Tema",
+      "themeHint": "Free sürümde Obsidyen Koyu ve Saf OLED açıktır."
+    },
+    "modules": {
+      "hint": "Sıra, kompakt görünümde hangi bilginin önce gösterileceğini belirler.",
+      "names": {
+        "ai": "Claude kullanımı",
+        "media": "Medya",
+        "shelf": "Drop Shelf",
+        "system": "Sistem",
+        "focus": "Odak zamanlayıcı",
+        "clipboard": "Akıllı pano",
+        "scratchpad": "Hızlı not"
+      }
+    },
+    "shelf": {
+      "dwell": "Rafın açılma beklemesi",
+      "dwellHint": "Üst kenarda bu kadar bekleyen sürükleme rafı açar; pencere taşırken yanlış açılmayı önler."
+    },
+    "system": {
+      "batteryWarn": "Pil uyarı eşiği",
+      "cpuWarn": "CPU uyarı eşiği",
+      "hudMode": "Ses/parlaklık göstergesi"
+    },
+    "fullscreen": {
+      "borderless": "Kenarlıksız tam ekranda",
+      "hide": "Adayı gizle",
+      "click_through": "Göster ama tıklamaları geçir",
+      "blacklist": "Bu uygulamalar öndeyken gizle",
+      "placeholder": "ornek.exe"
+    },
+    "focus": {
+      "preset": "Ön ayar",
+      "sound": "Süre dolunca ses çal"
+    },
+    "clipboard": {
+      "enabled": "Pano geçmişini tut",
+      "blacklist": "Bu uygulamalardan kopyalananı kaydetme",
+      "hint": "Parola yöneticilerinin işaretlediği içerik her zaman atlanır."
+    },
+    "notes": {
+      "shortcut": "Kısayol",
+      "shortcutHint": "Örnek: Alt+Shift+N. Değiştirince hemen kaydedilir.",
+      "invalid": "Kısayol geçersiz.",
+      "apply": "Uygula"
+    },
+    "about": {
+      "version": "Sürüm {{version}}",
+      "updates": "Güncellemeler",
+      "autoCheck": "Haftada bir otomatik denetle",
+      "check": "Şimdi denetle",
+      "checking": "Denetleniyor…",
+      "upToDate": "Cova güncel.",
+      "available": "Yeni sürüm: {{version}}",
+      "install": "İndir ve kur",
+      "notConfigured": "Bu derlemede güncelleme kaynağı tanımlı değil; güncellemeler elle kurulur.",
+      "lastCheck": "Son denetim: {{when}}",
+      "developer": "Geliştirici",
+      "scenario": "Demo senaryosu",
+      "demoData": "Bu derleme Windows dışında demo verileri gösterir.",
+      "onboarding": "İlk açılış sihirbazını yeniden aç"
+    }
+  },
+  "license": {
+    "title": "Lisans",
+    "tier": {
+      "free": "Free",
+      "pro": "Pro"
+    },
+    "source": {
+      "free": "Ücretsiz sürüm",
+      "dev_unlock": "Geliştirici kilidi açık",
+      "dev_key": "Geliştirici anahtarı",
+      "purchased": "Satın alınmış lisans"
+    },
+    "holder": "Sahip: {{holder}}",
+    "validUntil": "Geçerlilik: {{date}}",
+    "ownerBadge": "Owner/Dev",
+    "features": {
+      "ai_bridge": "Tarayıcı köprüsü (kesin kullanım)",
+      "ai_admin_api": "Anthropic Admin API",
+      "drop_shelf": "Drop Shelf",
+      "clipboard_history": "Akıllı pano",
+      "extra_themes": "Tüm temalar",
+      "multi_monitor_pick": "Monitör seçimi"
+    },
+    "devUnlock": "Tüm Pro özellikleri aç (geliştirici)",
+    "devUnlockHint": "Kişisel ve geliştirme kullanımı içindir. Kapatınca Pro ayarlar kapanır.",
+    "devUnlockConfirm": "Geliştirici kilidini açmak tüm Pro özellikleri bu bilgisayarda açar. Devam edilsin mi?",
+    "devUnlockOff": "Geliştirici kilidini kapat",
+    "key": "Lisans anahtarı",
+    "keyPlaceholder": "COVA-DEV-…",
+    "activate": "Etkinleştir",
+    "keyStored": "Kayıtlı anahtar: {{hint}}",
+    "clearKey": "Anahtarı kaldır",
+    "noKeyVerifier": "Bu derlemede geliştirici anahtarı doğrulanamaz.",
+    "purchaseLater": "Satın alma henüz yok; mağaza bağlantısı sonraki bir fazda gelecek.",
+    "proRequired": "{{feature}} Pro sürümde açılır.",
+    "error": {
+      "malformed": "Anahtar biçimi bozuk.",
+      "bad_signature": "Anahtar imzası doğrulanamadı.",
+      "expired": "Anahtarın süresi dolmuş.",
+      "no_verifier": "Bu derlemede anahtar doğrulayıcı yok.",
+      "unsupported": "Bu anahtar türü henüz desteklenmiyor.",
+      "unknown": "Anahtar kabul edilmedi."
+    }
+  },
+  "onboarding": {
+    "step": "Adım {{n}}/{{total}}",
+    "next": "İleri",
+    "back": "Geri",
+    "skip": "Atla",
+    "finish": "Cova'yı kullanmaya başla",
+    "welcome": {
+      "title": "Cova'ya hoş geldin",
+      "text": "Ekranın üstündeki ada medya, sistem, Claude kullanımı ve üretkenlik araçlarını tek yerde gösterir. Birkaç seçimle hazırlayalım."
+    },
+    "language": {
+      "title": "Dil"
+    },
+    "theme": {
+      "title": "Tema"
+    },
+    "modules": {
+      "title": "Modüller",
+      "text": "Adada görmek istediklerini seç. Hepsini sonra Ayarlar'dan değiştirebilirsin.",
+      "devUnlock": "Pro modülleri de açmak için geliştirici kilidini aç"
+    },
+    "shortcuts": {
+      "title": "Kısayollar",
+      "text": "Hızlı not her yerden bu kısayolla açılır."
+    },
+    "bridge": {
+      "title": "Tarayıcı köprüsü",
+      "text": "claude.ai'deki kesin kullanım yüzdesini görmek için uzantıyı Chrome veya Edge'e yükle, sonra Ayarlar > AI ve köprü'den eşleştir. Bu adımı atlayabilirsin; Cova yerel Claude CLI kayıtlarından tahmin yapar."
+    },
+    "done": {
+      "title": "Hazır",
+      "text": "Ada ekranın üstünde. Tepsideki Cova simgesinden ayarlara her zaman dönebilirsin."
+    }
   }
 }

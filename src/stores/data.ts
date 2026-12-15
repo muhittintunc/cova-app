@@ -7,7 +7,9 @@ import type { AudioDevice } from "../ipc/bindings/AudioDevice";
 import type { BridgeStatus } from "../ipc/bindings/BridgeStatus";
 import type { BrightnessState } from "../ipc/bindings/BrightnessState";
 import type { HudEvent } from "../ipc/bindings/HudEvent";
+import type { Feature } from "../ipc/bindings/Feature";
 import type { IslandSnapshot } from "../ipc/bindings/IslandSnapshot";
+import type { LicenseView } from "../ipc/bindings/LicenseView";
 import type { MediaSnapshot } from "../ipc/bindings/MediaSnapshot";
 import type { MicState } from "../ipc/bindings/MicState";
 import type { MockScenario } from "../ipc/bindings/MockScenario";
@@ -38,6 +40,8 @@ export interface DataState {
   /** Son ses/parlaklık katmanı olayı; `seq` aynı değerin tekrarını da ayırt eder. */
   hud: { event: HudEvent; seq: number } | null;
   settings: Settings | null;
+  /** Lisans durumu (Faz 5). `null`: henüz okunmadı; kilit Rust'ta yine uygulanır. */
+  license: LicenseView | null;
   appInfo: AppInfo | null;
   scenario: MockScenario;
   demoData: boolean;
@@ -66,6 +70,7 @@ export const initialData: DataState = {
   visibility: { state: "visible", reason: "normal" },
   hud: null,
   settings: null,
+  license: null,
   appInfo: null,
   scenario: "busy",
   demoData: true,
@@ -97,3 +102,13 @@ export const useDataStore = create<DataState & DataActions>((set) => ({
     set(p);
   },
 }));
+
+/**
+ * Özellik açık mı. Lisans henüz okunmadıysa `true` döner: arayüz kilidi yalnızca
+ * gösterimdir, asıl denetim Rust komutlarındadır (`license::require`).
+ */
+export function useHasFeature(feature: Feature): boolean {
+  return useDataStore(
+    (s) => s.license?.entitlements.features.includes(feature) ?? true,
+  );
+}

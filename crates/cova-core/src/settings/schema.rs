@@ -13,7 +13,7 @@ use crate::model::{HudMode, MockScenario, ModuleId};
 use crate::shortcut::{DEFAULT_SCRATCHPAD_SHORTCUT, normalize_shortcut};
 
 /// Güncel şema sürümü. Değiştirirken `migrate.rs` içine bir göç ekleyin.
-pub const SCHEMA_VERSION: u32 = 5;
+pub const SCHEMA_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -288,8 +288,41 @@ impl Default for ScratchpadSettings {
 #[serde(default, rename_all = "camelCase")]
 #[ts(export)]
 pub struct LicenseSettings {
-    /// Dev/Owner Unlock (onaylı ek, §12.4). Faz 5'te lisans ekranına bağlanır.
+    /// Dev/Owner Unlock (onaylı ek, §12.4): Ayarlar > Lisans'taki tek tık kilit açma.
     pub dev_unlock: bool,
+    /// Kasadaki geliştirici anahtarının son 4 karakteri (şema v6). Anahtarın
+    /// kendisi yalnızca işletim sistemi kasasında durur.
+    pub key_hint: Option<String>,
+}
+
+/// Güncelleme denetimi (şema v6, §12.5). Güncelleme kaynağı yapılandırılmamış
+/// derlemelerde hiçbir ağ çağrısı yapılmaz.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct UpdateSettings {
+    /// Haftada bir otomatik denetim (kullanıcı kapatabilir).
+    pub auto_check: bool,
+    /// Son denetimin Unix saniyesi.
+    #[ts(type = "number | null")]
+    pub last_check_unix_s: Option<u64>,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self {
+            auto_check: true,
+            last_check_unix_s: None,
+        }
+    }
+}
+
+/// İlk açılış sihirbazı (şema v6).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct OnboardingSettings {
+    pub completed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -324,6 +357,8 @@ pub struct Settings {
     pub clipboard: ClipboardSettings,
     pub scratchpad: ScratchpadSettings,
     pub license: LicenseSettings,
+    pub onboarding: OnboardingSettings,
+    pub updates: UpdateSettings,
     pub developer: DeveloperSettings,
 }
 
@@ -343,6 +378,8 @@ impl Default for Settings {
             clipboard: ClipboardSettings::default(),
             scratchpad: ScratchpadSettings::default(),
             license: LicenseSettings::default(),
+            onboarding: OnboardingSettings::default(),
+            updates: UpdateSettings::default(),
             developer: DeveloperSettings::default(),
         }
     }

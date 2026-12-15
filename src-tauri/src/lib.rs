@@ -2,16 +2,20 @@
 //! `cova-platform` içindedir; bu crate yalnızca bunları pencereye, tepsiye ve
 //! arayüze bağlar (ARCHITECTURE.md §4).
 
+mod autostart;
 mod bridge;
 mod commands;
 mod error;
 mod i18n;
+mod license;
 mod productivity;
 mod settings_io;
+mod settings_window;
 mod shortcuts;
 mod sink;
 mod state;
 mod tray;
+mod updater;
 mod window;
 
 use std::sync::Arc;
@@ -32,9 +36,14 @@ use crate::state::AppState;
 /// Ayar değişikliğinin tek giriş noktası (arayüz, tepsi, geliştirici komutları).
 pub(crate) fn update_settings(app: &AppHandle, patch: &Value) -> CmdResult<Settings> {
     let state = app.state::<AppState>();
+    let ent = state.license.lock().clone();
     let (old, new) = {
         let mut guard = state.settings.lock();
-        let next = apply_patch(&guard, patch)?;
+        let mut next = apply_patch(&guard, patch)?;
+        // Kilitli bir özelliği açmaya çalışan yama reddedilir (§12.4).
+        if let Some(f) = cova_core::license::enforce(&mut next, &ent).first() {
+            return Err(error::CommandError::Locked(*f));
+        }
         let old = std::mem::replace(&mut *guard, next.clone());
         (old, next)
     };
@@ -64,6 +73,9 @@ pub(crate) fn update_settings(app: &AppHandle, patch: &Value) -> CmdResult<Setti
         tracing::warn!("ada yeniden konumlanamadı: {e}");
     }
     productivity::settings_changed(app, &old, &new);
+    if old.general.autostart != new.general.autostart {
+        autostart::apply(app, new.general.autostart);
+    }
     if let Err(e) = app.emit("settings://changed", &new) {
         tracing::warn!("ayar olayı gönderilemedi: {e}");
     }
@@ -113,6 +125,19 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let mode = PlatformMode::from_env();
     let seed = cova_platform::mock::now_ms();
     let services = PlatformServices::build(mode, settings.developer.mock_scenario, seed);
+    // Yetki, ayarlar çalışma zamanına verilmeden önce uygulanır (§12.4).
+    let mut settings = settings;
+    let (entitlements, key_err) = license::compute(&services, &settings);
+    if let Some(e) = key_err {
+        tracing::warn!("kasadaki lisans anahtarı geçersiz: {e}");
+    }
+    let locked = cova_core::license::enforce(&mut settings, &entitlements);
+    if !locked.is_empty() {
+        tracing::info!(?locked, "Pro özellikleri ücretsiz sürümde kapatıldı");
+        if let Err(e) = store.save(&settings) {
+            tracing::warn!("ayarlar kaydedilemedi: {e}");
+        }
+    }
     tracing::info!(
         ?mode,
         native_telemetry = services.native_telemetry,
@@ -162,6 +187,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         island_visible: AtomicBool::new(false),
         shutting_down: Arc::clone(&shutting_down),
         productivity,
+        license: Mutex::new(entitlements),
     });
 
     #[cfg(target_os = "windows")]
@@ -193,6 +219,16 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     productivity::start(&handle);
     shortcuts::apply(&handle, None, &settings.scratchpad.shortcut);
 
+    // Faz 5: otomatik başlatma kaydını ayara uydur, ilk açılışta sihirbazı aç,
+    // haftalık güncelleme denetimi (yalnızca yapılandırılmış derlemelerde).
+    autostart::apply(&handle, settings.general.autostart);
+    if !settings.onboarding.completed
+        && let Err(e) = settings_window::open(&handle, Some("onboarding"))
+    {
+        tracing::warn!("ilk açılış sihirbazı açılamadı: {e}");
+    }
+    updater::schedule(&handle);
+
     window::watch_display_changes(&handle, Arc::clone(&shutting_down));
     if settings.bridge.enabled {
         let app = handle.clone();
@@ -214,12 +250,18 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 /// Uygulamayı başlatır.
 pub fn run() {
     init_tracing();
-    let app = tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             // İkinci kez açılırsa yeni süreç kapanır, mevcut ada görünür yapılır.
             set_island_visible(app, true);
         }))
         .plugin(shortcuts::plugin())
+        .plugin(autostart::plugin())
+        .plugin(settings_window::window_state_plugin());
+    if let Some(p) = updater::plugin() {
+        builder = builder.plugin(p);
+    }
+    let app = builder
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             commands::ai::ai_refresh,
@@ -235,6 +277,18 @@ pub fn run() {
             commands::bridge::bridge_unpair,
             commands::app::app_info,
             commands::app::dev_set_mock_scenario,
+            commands::studio::settings_open_window,
+            commands::studio::onboarding_finish,
+            commands::studio::app_set_autostart,
+            commands::studio::app_autostart_state,
+            commands::studio::app_monitors,
+            commands::studio::update_status,
+            commands::studio::update_check,
+            commands::studio::update_install,
+            commands::license::license_state,
+            commands::license::license_set_dev_unlock,
+            commands::license::license_activate,
+            commands::license::license_clear_key,
             commands::island::island_get_snapshot,
             commands::island::island_set_hit_region,
             commands::island::island_hide,

@@ -203,3 +203,37 @@ input[type="range"].cova-range::-webkit-slider-thumb {
 .outline-accent {
   outline-color: var(--accent);
 }
+
+/*
+ * Ayarlar Stüdyosu (Faz 5). Ada penceresinden farklı olarak opaktır ve metin
+ * seçilebilir. Renkler seçili temanın değişkenlerinden gelir.
+ */
+:root[data-window="settings"],
+:root[data-window="settings"] body,
+:root[data-window="settings"] #root {
+  background: #111116;
+  color: #f4f4f7;
+  overflow: auto;
+  user-select: text;
+}
+
+:root[data-window="settings"][data-theme="pure_oled"],
+:root[data-window="settings"][data-theme="pure_oled"] body,
+:root[data-window="settings"][data-theme="pure_oled"] #root {
+  background: #000;
+}
+
+.studio-card {
+  background: rgb(255 255 255 / 0.04);
+  border: 1px solid rgb(255 255 255 / 0.07);
+}
+
+.studio-input {
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.studio-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

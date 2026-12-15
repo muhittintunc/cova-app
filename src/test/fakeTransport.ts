@@ -1,5 +1,7 @@
 /** Testler için sahte taşıyıcı: komutları kaydeder, olayları elle yayınlatır. */
 import defaultSettings from "../../tests/fixtures/default-settings.json";
+import type { LicenseView } from "../ipc/bindings/LicenseView";
+import type { UpdateStatus } from "../ipc/bindings/UpdateStatus";
 import type { AppInfo } from "../ipc/bindings/AppInfo";
 import type { BridgeStatus } from "../ipc/bindings/BridgeStatus";
 import type { IslandSnapshot } from "../ipc/bindings/IslandSnapshot";
@@ -77,6 +79,47 @@ export const bridgeFixture: BridgeStatus = {
   error: null,
 };
 
+export const freeLicense: LicenseView = {
+  entitlements: {
+    tier: "free",
+    source: "free",
+    features: [],
+    holder: null,
+    validUntil: null,
+  },
+  devUnlockAvailable: true,
+  devKeySupported: true,
+  keyHint: null,
+  keyError: null,
+  ownerBadge: false,
+};
+
+export const proLicense: LicenseView = {
+  ...freeLicense,
+  entitlements: {
+    tier: "pro",
+    source: "dev_unlock",
+    features: [
+      "ai_bridge",
+      "ai_admin_api",
+      "drop_shelf",
+      "clipboard_history",
+      "extra_themes",
+      "multi_monitor_pick",
+    ],
+    holder: null,
+    validUntil: null,
+  },
+};
+
+export const updateFixture: UpdateStatus = {
+  configured: false,
+  currentVersion: "0.1.0",
+  available: null,
+  lastCheckUnixS: null,
+  error: null,
+};
+
 export class FakeTransport implements Transport {
   calls: { cmd: string; args: Record<string, unknown> | undefined }[] = [];
   private handlers = new Map<string, Set<(p: unknown) => void>>();
@@ -108,6 +151,12 @@ export class FakeTransport implements Transport {
         completedFocus: 0,
       },
       scratchpad_load: "",
+      license_state: freeLicense,
+      update_status: updateFixture,
+      app_monitors: [
+        { name: "DISPLAY1", primary: true, width: 2560, height: 1440 },
+      ],
+      app_autostart_state: false,
     };
     const o = this.overrides.get(cmd);
     const value =

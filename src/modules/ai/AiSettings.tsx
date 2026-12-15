@@ -94,7 +94,7 @@ function Switch({
   );
 }
 
-function ClaudeDirSection() {
+export function ClaudeDirSection() {
   const { t } = useTranslation();
   const override = useDataStore(
     (s) => s.settings?.ai.claudeDirOverride ?? null,
@@ -175,7 +175,7 @@ export function parseBudget(text: string): number | null | "invalid" {
   return n > 0 && Number.isSafeInteger(n) ? n : "invalid";
 }
 
-function LimitsSection() {
+export function LimitsSection() {
   const { t } = useTranslation();
   const ai = useDataStore((s) => s.settings?.ai);
   const [budget, setBudget] = useState(
@@ -254,7 +254,7 @@ function LimitsSection() {
   );
 }
 
-function AdminKeySection() {
+export function AdminKeySection() {
   const { t } = useTranslation();
   const enabled = useDataStore((s) => s.settings?.ai.adminApiEnabled ?? false);
   const [stored, setStored] = useState<boolean | null>(null);
@@ -366,7 +366,7 @@ function PairingCode({
   );
 }
 
-function BridgeSection() {
+export function BridgeSection() {
   const { t } = useTranslation();
   const bridge = useDataStore((s) => s.bridge);
   const patch = useDataStore((s) => s.patch);

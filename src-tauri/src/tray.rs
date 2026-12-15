@@ -1,5 +1,6 @@
 //! Sistem tepsisi menüsü (ARCHITECTURE.md §10). Her öğe gerçek bir işlem yapar.
 
+use cova_core::license::theme_allowed;
 use cova_core::model::{HudMode, MockScenario};
 use cova_core::settings::{Language, Settings, ThemeId};
 use cova_platform::MuteScope;
@@ -40,13 +41,23 @@ fn build_menu(
         None::<&str>,
     )?;
 
+    // Pro temalar Free sürümde pasif ve "(Pro)" ekiyle görünür.
+    let ent = app
+        .try_state::<AppState>()
+        .map(|st| st.license.lock().clone())
+        .unwrap_or_else(cova_core::license::Entitlements::free);
     let theme = Submenu::with_id(app, "theme", tr("tray.theme"), true)?;
     for id in ThemeId::ALL {
+        let allowed = theme_allowed(id, &ent);
+        let mut label = tr(&format!("theme.{}", id.key()));
+        if !allowed {
+            label.push_str(" (Pro)");
+        }
         let item = CheckMenuItem::with_id(
             app,
             format!("theme:{}", id.key()),
-            tr(&format!("theme.{}", id.key())),
-            true,
+            label,
+            allowed,
             s.appearance.theme == id,
             None::<&str>,
         )?;
@@ -111,6 +122,7 @@ fn build_menu(
         s.general.reduced_motion,
         None::<&str>,
     )?;
+    let settings = MenuItem::with_id(app, "settings", tr("tray.settings"), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", tr("tray.quit"), true, None::<&str>)?;
 
     Menu::with_items(
@@ -125,6 +137,7 @@ fn build_menu(
             &scenario,
             &reduced,
             &PredefinedMenuItem::separator(app)?,
+            &settings,
             &quit,
         ],
     )
@@ -225,6 +238,11 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
         }
         ("toggle", None) => crate::toggle_island(app),
         ("mic_mute", None) => toggle_mic(app),
+        ("settings", None) => {
+            if let Err(e) = crate::settings_window::open(app, None) {
+                tracing::warn!("ayarlar penceresi açılamadı: {e}");
+            }
+        }
         ("quit", None) => app.exit(0),
         _ => {}
     }

@@ -9,7 +9,8 @@
     "reducedMotion": "Reduce motion",
     "quit": "Quit Cova",
     "hud": "Volume/brightness overlay",
-    "micMute": "Mute microphone"
+    "micMute": "Mute microphone",
+    "settings": "Settings…"
   },
   "theme": {
     "obsidian_dark": "Obsidian Dark",
@@ -268,5 +269,185 @@
     "clickHint": "Click to start typing",
     "shortcut": "Shortcut",
     "shortcutFailed": "Couldn't register the shortcut"
+  },
+  "studio": {
+    "windowTitle": "Cova Settings",
+    "nav": {
+      "general": "General",
+      "appearance": "Appearance",
+      "modules": "Modules",
+      "ai": "AI and bridge",
+      "shelf": "Shelf",
+      "system": "System",
+      "fullscreen": "Fullscreen",
+      "focus": "Focus",
+      "clipboard": "Clipboard",
+      "notes": "Quick note",
+      "license": "License",
+      "about": "About"
+    },
+    "loading": "Loading settings…",
+    "saved": "Saved",
+    "add": "Add",
+    "remove": "Remove",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "pro": "Pro",
+    "proLocked": "This setting is part of Pro.",
+    "goLicense": "Go to License",
+    "general": {
+      "language": "Language",
+      "autostart": "Start with Windows",
+      "autostartMismatch": "The Windows entry doesn't match this setting; try turning it off and on.",
+      "monitor": "Island monitor",
+      "monitorPrimary": "Primary monitor",
+      "monitorCursor": "Monitor under the cursor",
+      "monitorPrimaryTag": "primary",
+      "topMargin": "Top margin",
+      "widthScale": "Width scale",
+      "autoHide": "Hide when idle",
+      "reducedMotion": "Reduce motion"
+    },
+    "appearance": {
+      "theme": "Theme",
+      "themeHint": "Free includes Obsidian Dark and Pure OLED."
+    },
+    "modules": {
+      "hint": "The order decides which information the compact view shows first.",
+      "names": {
+        "ai": "Claude usage",
+        "media": "Media",
+        "shelf": "Drop Shelf",
+        "system": "System",
+        "focus": "Focus timer",
+        "clipboard": "Smart clipboard",
+        "scratchpad": "Quick note"
+      }
+    },
+    "shelf": {
+      "dwell": "Shelf open delay",
+      "dwellHint": "A drag that rests at the top edge this long opens the shelf, so moving a window doesn't open it by mistake."
+    },
+    "system": {
+      "batteryWarn": "Battery warning level",
+      "cpuWarn": "CPU warning level",
+      "hudMode": "Volume/brightness overlay"
+    },
+    "fullscreen": {
+      "borderless": "In borderless fullscreen",
+      "hide": "Hide the island",
+      "click_through": "Show it but let clicks through",
+      "blacklist": "Hide while these apps are in front",
+      "placeholder": "example.exe"
+    },
+    "focus": {
+      "preset": "Preset",
+      "sound": "Play a sound when time is up"
+    },
+    "clipboard": {
+      "enabled": "Keep clipboard history",
+      "blacklist": "Don't record copies from these apps",
+      "hint": "Content that password managers mark is always skipped."
+    },
+    "notes": {
+      "shortcut": "Shortcut",
+      "shortcutHint": "Example: Alt+Shift+N. Saved as soon as you apply it.",
+      "invalid": "That shortcut isn't valid.",
+      "apply": "Apply"
+    },
+    "about": {
+      "version": "Version {{version}}",
+      "updates": "Updates",
+      "autoCheck": "Check automatically once a week",
+      "check": "Check now",
+      "checking": "Checking…",
+      "upToDate": "Cova is up to date.",
+      "available": "New version: {{version}}",
+      "install": "Download and install",
+      "notConfigured": "This build has no update source; updates are installed by hand.",
+      "lastCheck": "Last check: {{when}}",
+      "developer": "Developer",
+      "scenario": "Demo scenario",
+      "demoData": "Outside Windows this build shows demo data.",
+      "onboarding": "Open the first-run wizard again"
+    }
+  },
+  "license": {
+    "title": "License",
+    "tier": {
+      "free": "Free",
+      "pro": "Pro"
+    },
+    "source": {
+      "free": "Free edition",
+      "dev_unlock": "Developer unlock on",
+      "dev_key": "Developer key",
+      "purchased": "Purchased license"
+    },
+    "holder": "Holder: {{holder}}",
+    "validUntil": "Valid until: {{date}}",
+    "ownerBadge": "Owner/Dev",
+    "features": {
+      "ai_bridge": "Browser bridge (exact usage)",
+      "ai_admin_api": "Anthropic Admin API",
+      "drop_shelf": "Drop Shelf",
+      "clipboard_history": "Smart clipboard",
+      "extra_themes": "All themes",
+      "multi_monitor_pick": "Monitor choice"
+    },
+    "devUnlock": "Unlock all Pro features (developer)",
+    "devUnlockHint": "For personal and development use. Turning it off switches Pro settings off.",
+    "devUnlockConfirm": "The developer unlock turns on every Pro feature on this computer. Continue?",
+    "devUnlockOff": "Turn off developer unlock",
+    "key": "License key",
+    "keyPlaceholder": "COVA-DEV-…",
+    "activate": "Activate",
+    "keyStored": "Saved key: {{hint}}",
+    "clearKey": "Remove key",
+    "noKeyVerifier": "This build can't verify developer keys.",
+    "purchaseLater": "There's no purchase yet; the store link comes in a later phase.",
+    "proRequired": "{{feature}} is part of Pro.",
+    "error": {
+      "malformed": "The key format is broken.",
+      "bad_signature": "The key's signature couldn't be verified.",
+      "expired": "The key has expired.",
+      "no_verifier": "This build has no key verifier.",
+      "unsupported": "This key type isn't supported yet.",
+      "unknown": "The key wasn't accepted."
+    }
+  },
+  "onboarding": {
+    "step": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip",
+    "finish": "Start using Cova",
+    "welcome": {
+      "title": "Welcome to Cova",
+      "text": "The island at the top of your screen shows media, system, Claude usage and productivity tools in one place. A few choices and you're set."
+    },
+    "language": {
+      "title": "Language"
+    },
+    "theme": {
+      "title": "Theme"
+    },
+    "modules": {
+      "title": "Modules",
+      "text": "Pick what you want on the island. You can change all of it later in Settings.",
+      "devUnlock": "Turn on the developer unlock to enable Pro modules too"
+    },
+    "shortcuts": {
+      "title": "Shortcuts",
+      "text": "Quick note opens from anywhere with this shortcut."
+    },
+    "bridge": {
+      "title": "Browser bridge",
+      "text": "To see the exact usage from claude.ai, load the extension in Chrome or Edge, then pair it in Settings > AI and bridge. You can skip this; Cova estimates from local Claude CLI logs."
+    },
+    "done": {
+      "title": "All set",
+      "text": "The island is at the top of your screen. You can come back to settings any time from the Cova tray icon."
+    }
   }
 }

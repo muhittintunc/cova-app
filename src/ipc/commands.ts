@@ -6,16 +6,42 @@ import type { ClipboardView } from "./bindings/ClipboardView";
 import type { FocusCommand } from "./bindings/FocusCommand";
 import type { FocusState } from "./bindings/FocusState";
 import type { IslandSnapshot } from "./bindings/IslandSnapshot";
+import type { LicenseView } from "./bindings/LicenseView";
 import type { LogicalRect } from "./bindings/LogicalRect";
 import type { MediaCommand } from "./bindings/MediaCommand";
 import type { MockScenario } from "./bindings/MockScenario";
 import type { PairingInfo } from "./bindings/PairingInfo";
 import type { Settings } from "./bindings/Settings";
 import type { ShelfItem } from "./bindings/ShelfItem";
+import type { UpdateStatus } from "./bindings/UpdateStatus";
 import { transport } from "./transport";
 
 /** Ayar yaması: her alan isteğe bağlı (RFC 7396 birleştirme yaması). */
 export type SettingsPatch = DeepPartial<Settings>;
+/** `app_monitors` yanıtı (src-tauri/src/commands/studio.rs). */
+export interface MonitorInfo {
+  name: string;
+  primary: boolean;
+  width: number;
+  height: number;
+}
+
+/** Ayarlar Stüdyosu rotaları (src-tauri/src/settings_window.rs ile aynı). */
+export type StudioRoute =
+  | "general"
+  | "appearance"
+  | "modules"
+  | "ai"
+  | "shelf"
+  | "system"
+  | "fullscreen"
+  | "focus"
+  | "clipboard"
+  | "notes"
+  | "license"
+  | "about"
+  | "onboarding";
+
 type DeepPartial<T> = {
   [K in keyof T]?: T[K] extends (infer U)[]
     ? U[]
@@ -95,4 +121,22 @@ export const commands = {
   scratchpadSave: (text: string) => call<null>("scratchpad_save", { text }),
   scratchpadOpen: () => call<null>("scratchpad_open"),
   scratchpadClose: () => call<null>("scratchpad_close"),
+
+  // Faz 5: Ayarlar Stüdyosu, sihirbaz, lisans, otomatik başlatma, güncelleyici
+  openSettings: (route?: StudioRoute) =>
+    call<null>("settings_open_window", { route: route ?? null }),
+  onboardingFinish: () => call<Settings>("onboarding_finish"),
+  setAutostart: (on: boolean) =>
+    call<boolean | null>("app_set_autostart", { on }),
+  autostartState: () => call<boolean | null>("app_autostart_state"),
+  monitors: () => call<MonitorInfo[]>("app_monitors"),
+  licenseState: () => call<LicenseView>("license_state"),
+  licenseSetDevUnlock: (on: boolean) =>
+    call<LicenseView>("license_set_dev_unlock", { on }),
+  licenseActivate: (key: string) =>
+    call<LicenseView>("license_activate", { key }),
+  licenseClearKey: () => call<LicenseView>("license_clear_key"),
+  updateStatus: () => call<UpdateStatus>("update_status"),
+  updateCheck: () => call<UpdateStatus>("update_check"),
+  updateInstall: () => call<null>("update_install"),
 };

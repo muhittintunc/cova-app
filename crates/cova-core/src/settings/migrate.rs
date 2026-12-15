@@ -11,7 +11,7 @@ use crate::CoreError;
 type Migration = fn(&mut Map<String, Value>);
 
 /// `MIGRATIONS[i]`, sürüm `i + 1`'den `i + 2`'ye geçirir.
-const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5];
+const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6];
 
 /// v1 → v2 (15 Aralık 2026 onayı):
 /// - `shelf.dwellMs` eklendi (180 ms sürükleme bekleme eşiği),
@@ -56,6 +56,27 @@ fn v3_to_v4(root: &mut Map<String, Value>) {
     if let Value::Object(b) = bridge {
         b.entry("enabled").or_insert(json!(false));
         b.entry("extensionId").or_insert(Value::Null);
+    }
+}
+
+/// v5 → v6 (Faz 5): `onboarding`, `updates` ve `license.keyHint` eklendi. Eski bir ayar
+/// dosyası olan kullanıcı uygulamayı zaten kurmuştur; sihirbaz ona gösterilmez.
+/// Yeni kurulumda dosya olmadığı için varsayılan (`completed = false`) geçerlidir.
+fn v5_to_v6(root: &mut Map<String, Value>) {
+    let onboarding = root
+        .entry("onboarding")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(o) = onboarding {
+        o.entry("completed").or_insert(json!(true));
+    }
+    let updates = root
+        .entry("updates")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(u) = updates {
+        u.entry("autoCheck").or_insert(json!(true));
+    }
+    if let Some(Value::Object(lic)) = root.get_mut("license") {
+        lic.entry("keyHint").or_insert(Value::Null);
     }
 }
 
@@ -184,7 +205,7 @@ mod tests {
         });
         let (v5, migrated) = migrate(v4).unwrap();
         assert!(migrated);
-        assert_eq!(v5["schemaVersion"], 5);
+        assert_eq!(v5["schemaVersion"], SCHEMA_VERSION);
         assert_eq!(v5["clipboard"]["enabled"], false, "var olan değer korunur");
         assert_eq!(v5["clipboard"]["blacklist"][0], "1password.exe");
         assert_eq!(v5["scratchpad"]["shortcut"], "Alt+Shift+N");
@@ -193,6 +214,22 @@ mod tests {
         let s: Settings = serde_json::from_value(v5).unwrap();
         assert!(!s.clipboard.enabled);
         assert!(s.focus.sound);
+    }
+
+    #[test]
+    fn v5_file_skips_onboarding() {
+        let (v6, migrated) = migrate(json!({
+            "schemaVersion": 5,
+            "license": { "devUnlock": true }
+        }))
+        .unwrap();
+        assert!(migrated);
+        assert_eq!(v6["onboarding"]["completed"], true, "var olan kurulum");
+        let s: Settings = serde_json::from_value(v6).unwrap();
+        assert!(s.license.dev_unlock);
+        assert_eq!(s.license.key_hint, None);
+        assert!(s.updates.auto_check);
+        assert!(!Settings::default().onboarding.completed, "yeni kurulum");
     }
 
     #[test]

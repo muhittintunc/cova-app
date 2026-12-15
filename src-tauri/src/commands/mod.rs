@@ -4,6 +4,8 @@ pub mod ai;
 pub mod app;
 pub mod bridge;
 pub mod island;
+pub mod license;
 pub mod media;
 pub mod settings;
+pub mod studio;
 pub mod system;

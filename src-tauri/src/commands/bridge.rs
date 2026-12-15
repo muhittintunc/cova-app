@@ -16,6 +16,9 @@ pub fn bridge_status(state: State<'_, AppState>) -> BridgeStatus {
 /// Köprüyü açar/kapatır ve ayara yazar. Açıkken yalnızca 127.0.0.1 dinlenir.
 #[tauri::command]
 pub async fn bridge_set_enabled(app: AppHandle, enabled: bool) -> CmdResult<BridgeStatus> {
+    if enabled {
+        crate::license::require(&app, cova_core::license::Feature::AiBridge)?;
+    }
     crate::update_settings(&app, &json!({ "bridge": { "enabled": enabled } }))?;
     crate::bridge::apply(&app).await;
     Ok(app.state::<AppState>().bridge.status())
@@ -23,7 +26,8 @@ pub async fn bridge_set_enabled(app: AppHandle, enabled: bool) -> CmdResult<Brid
 
 /// 5 dakika geçerli, 8 karakterlik tek kullanımlık eşleştirme kodu üretir.
 #[tauri::command]
-pub fn bridge_start_pairing(state: State<'_, AppState>) -> CmdResult<PairingInfo> {
+pub fn bridge_start_pairing(app: AppHandle, state: State<'_, AppState>) -> CmdResult<PairingInfo> {
+    crate::license::require(&app, cova_core::license::Feature::AiBridge)?;
     state
         .bridge
         .start_pairing()

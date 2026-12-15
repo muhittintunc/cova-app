@@ -8,3 +8,4 @@
 *.zip
 /extensions/cova-claude-bridge/dist
 /coverage
+updater.conf.json

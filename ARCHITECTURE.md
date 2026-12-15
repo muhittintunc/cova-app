@@ -1231,3 +1231,50 @@ Faz 4, §8.C ve §8.E'deki üretkenlik modüllerini (Drop Shelf, Pomodoro, Akıl
 - claude.ai sayfası hâlâ canlı açılmadı; `selector_miss` uyarısı tam olarak bunu Windows'ta görünür kılmak için eklendi.
 
 Elle test listesi: `docs/faz4-windows-checklist.md`.
+
+---
+
+## 24. Uygulama notları: Faz 5
+
+Faz 5, Ayarlar Stüdyosu'nu, ilk açılış sihirbazını, lisans/özellik katmanını (§12.4, K10), autostart'ı, güncelleyici şablonunu (§12.5), `release-windows.yml`'i ve `README.md`'yi ekler.
+
+### 24.1 Yapı
+
+- `cova-core/license.rs`: `Feature` (ai_bridge, ai_admin_api, drop_shelf, clipboard_history, extra_themes, multi_monitor_pick), `Tier`, `LicenseSource`, `Entitlements`, `LicenseView`; `FREE_THEMES` (obsidian_dark, pure_oled), `theme_allowed`; `COVA-DEV-` anahtar biçimi (`hex("v1|sahip|bitiş")` + `.` + Ed25519 imzası), `verify_dev_key`, `resolve`, `enforce`.
+- `cova-core/update.rs`: `UpdateStatus`, `UpdateInfo`, haftalık `due()`.
+- `src-tauri/license.rs`: `DevVerifier` (gerçek), `LemonSqueezyVerifier` (yalnızca arayüz, `Unsupported` döner). Anahtar kasada (`SecretStore`), ayar dosyasında yalnızca son 4 karakter (`license.keyHint`).
+- `src-tauri/settings_window.rs`: "settings" etiketli pencere `index.html#/<bölüm>` ile istek üzerine açılır, kapanınca yok edilir; konum/boyut `tauri-plugin-window-state` ile hatırlanır (ada penceresi hariç). Zaten açıksa `settings://navigate` ile bölüm değişir.
+- `src-tauri/autostart.rs` (`tauri-plugin-autostart`, `--autostart` argümanıyla), `src-tauri/updater.rs` (`tauri-plugin-updater`).
+- Komutlar: `settings_open_window`, `onboarding_finish`, `app_set_autostart`, `app_autostart_state`, `app_monitors`, `license_state`, `license_set_dev_unlock`, `license_activate`, `license_clear_key`, `update_status`, `update_check`, `update_install`.
+- Arayüz: `src/settings/` (mağaza, ortak denetimler, 12 bölüm, `Onboarding`), `ProLock` kartı (Raf ve Pano panellerinde), `describeError` (`pro_required:<özellik>`, `license_error:<neden>` hatalarını okunur metne çevirir).
+- Tepsi: "Ayarlar…" öğesi; Pro temalar kilitliyken soluk ve "(Pro)" ekli.
+- Araç: `scripts/dev-key.mjs` (bağımlılıksız; `keygen`, `sign`, `sign --test`). Rust testi betiğin ürettiği test anahtarını doğrular.
+- CI: `.github/workflows/release-windows.yml` (elle veya `v*` etiketiyle; `.msi` + `.exe` + uzantı zip'i; etikette taslak sürüm).
+
+### 24.2 Plandan sapmalar ve kararlar
+
+1. **Gerçek kilit Rust'ta:** Her ayar yaması `license::enforce` ile denetlenir; kilitli bir özelliği açmaya çalışan yama `pro_required:<özellik>` ile reddedilir. Raf, pano, köprü ve Admin API komutları da ayrıca denetlenir. Arayüzdeki kilit yalnızca görünümdür.
+2. **Kilit kapanınca:** Pro düşünce (Dev Unlock kapatma, anahtar silme/süre dolması) Pro ayarları kapalı olarak kaydedilir ve köprü kapatılır. Kilit yeniden açılınca bu ayarlar kendiliğinden açılmaz; kullanıcı açar. Sihirbazın modül adımı Dev Unlock'u orada sunar ki Pro modüller ilk açılışta açılabilsin.
+3. **Owner/Dev rozeti:** Sürüm derlemesinde Dev Unlock açıksa lisans ekranında görünür. `--features hide-dev-unlock` tek tık kilidi hem arayüzden hem komuttan kaldırır.
+4. **Açık anahtarlar derlemede gömülür:** `COVA_DEV_PUBKEY`, `COVA_UPDATER_PUBKEY` ve `COVA_UPDATER_ENDPOINT` (https zorunlu) `option_env!` ile okunur. Hata ayıklama derlemeleri ayrıca gömülü test tohumunu kabul eder; sürüm derlemesine girmez.
+5. **Güncelleyici yapılandırması:** `tauri.conf.json` içinde değil, kodda (`updater_builder`) kurulur. Yapılandırılmamış derlemede eklenti hiç yüklenmez ve hiçbir ağ çağrısı yapılmaz; Ayarlar > Hakkında bunu söyler. Denetim haftalıktır, kapatılabilir; kurulum yalnızca kullanıcı onayıyla olur. Sunucu seçimi (K11) hâlâ açık.
+6. **Sihirbaz ayrı pencere değil, Ayarlar penceresinde bir bölümdür** (`#/onboarding`). Mevcut kullanıcılar için v6 göçü sihirbazı tamamlanmış sayar.
+7. **Satın alma yok:** Lisans ekranında satın alma düğmesi bulunmaz; yalnızca "satın alma yakında" notu var.
+8. **MSI dilleri:** WiX iki MSI üretir (tr-TR, en-US). NSIS tek bir kurulum üretir.
+9. **Ayarlar penceresi opak:** Ada şeffaftır; Ayarlar penceresi `:root[data-window="settings"]` ile opak arka plan alır (Pure OLED'de siyah).
+
+### 24.3 Ayar şeması v6
+
+`license.keyHint`, `updates { autoCheck, lastCheckUnixS }`, `onboarding { completed }` eklendi. Göç yeni kurulumda sihirbazı açık bırakır, eski kurulumda tamamlanmış sayar.
+
+### 24.4 Yeni bağımlılıklar
+
+`ed25519-dalek` 3 (varsayılan özellikler kapalı, `fast`), `tauri-plugin-autostart` 2, `tauri-plugin-updater` 2 (`native-tls`, `zip`), `tauri-plugin-window-state` 2. Hepsi §2 ve §12'deki plana dahildir.
+
+### 24.5 Doğrulanmamış noktalar
+
+- Hiçbir şey gerçek bir Windows masaüstünde çalıştırılmadı. Ayarlar penceresinin açılıp kapanması, autostart kaydı, MSI/NSIS kurulumu ve SmartScreen davranışı elle denenmeli.
+- Güncelleyici uçtan uca denenmedi (sunucu ve imza anahtarı yok).
+- Kurulumlar kod imzası taşımaz.
+
+Elle test listesi: `docs/faz5-windows-checklist.md`.

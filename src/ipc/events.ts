@@ -9,6 +9,7 @@ import type { CompactLayout } from "./bindings/CompactLayout";
 import type { FocusFinished } from "./bindings/FocusFinished";
 import type { FocusState } from "./bindings/FocusState";
 import type { HudEvent } from "./bindings/HudEvent";
+import type { LicenseView } from "./bindings/LicenseView";
 import type { MediaSnapshot } from "./bindings/MediaSnapshot";
 import type { MicState } from "./bindings/MicState";
 import type { MockScenario } from "./bindings/MockScenario";
@@ -19,6 +20,7 @@ import type { Settings } from "./bindings/Settings";
 import type { ShelfItem } from "./bindings/ShelfItem";
 import type { SkipReason } from "./bindings/SkipReason";
 import type { TelemetrySample } from "./bindings/TelemetrySample";
+import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { VisibilityState } from "./bindings/VisibilityState";
 import type { VolumeState } from "./bindings/VolumeState";
 import { transport, type Unlisten } from "./transport";
@@ -54,6 +56,11 @@ export interface EventMap {
   "focus://finished": FocusFinished;
   "scratchpad://state": { open: boolean };
   "scratchpad://shortcut": { shortcut: string; registered: boolean };
+  // Faz 5
+  "license://changed": LicenseView;
+  "update://status": UpdateStatus;
+  /** Ayarlar penceresi zaten açıkken başka bir bölüme götürülür. */
+  "settings://navigate": string;
 }
 
 export type EventName = keyof EventMap;

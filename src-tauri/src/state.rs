@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cova_core::island::PointerTracker;
+use cova_core::license::Entitlements;
 use cova_core::settings::{Settings, SettingsStore};
 use cova_platform::PlatformServices;
 use cova_platform::runtime::RuntimeHandle;
@@ -23,6 +24,8 @@ pub struct AppState {
     pub island_visible: AtomicBool,
     pub shutting_down: Arc<AtomicBool>,
     pub productivity: Arc<Productivity>,
+    /// Rust'taki asıl özellik kapısı (§12.4).
+    pub license: Mutex<Entitlements>,
 }
 
 impl AppState {
