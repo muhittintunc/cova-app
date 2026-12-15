@@ -1,0 +1,3 @@
+[env]
+# ts-rs: Rust tiplerinden üretilen TypeScript tipleri buraya yazılır.
+TS_RS_EXPORT_DIR = { value = "src/ipc/bindings", relative = true }

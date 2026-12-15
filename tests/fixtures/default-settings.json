@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 5,
+  "general": {
+    "language": "tr",
+    "autostart": false,
+    "monitor": {
+      "type": "primary"
+    },
+    "topMarginPx": 8,
+    "widthScale": 1.0,
+    "autoHide": false,
+    "reducedMotion": false
+  },
+  "appearance": {
+    "theme": "obsidian_dark"
+  },
+  "modules": [
+    {
+      "id": "ai",
+      "enabled": true,
+      "priority": 0
+    },
+    {
+      "id": "media",
+      "enabled": true,
+      "priority": 1
+    },
+    {
+      "id": "shelf",
+      "enabled": true,
+      "priority": 2
+    },
+    {
+      "id": "system",
+      "enabled": true,
+      "priority": 3
+    },
+    {
+      "id": "focus",
+      "enabled": true,
+      "priority": 4
+    },
+    {
+      "id": "clipboard",
+      "enabled": true,
+      "priority": 5
+    },
+    {
+      "id": "scratchpad",
+      "enabled": true,
+      "priority": 6
+    }
+  ],
+  "ai": {
+    "warnPct": 80.0,
+    "criticalPct": 95.0,
+    "sessionTokenBudget": null,
+    "adminApiEnabled": false,
+    "claudeDirOverride": null
+  },
+  "bridge": {
+    "enabled": false,
+    "extensionId": null
+  },
+  "shelf": {
+    "dwellMs": 180
+  },
+  "system": {
+    "batteryWarnPct": 20,
+    "cpuWarnPct": 85.0,
+    "hudMode": "cova_only"
+  },
+  "fullscreen": {
+    "borderlessMode": "hide",
+    "blacklist": []
+  },
+  "focus": {
+    "preset": "classic",
+    "customFocusMin": 30,
+    "customBreakMin": 5,
+    "sound": true
+  },
+  "clipboard": {
+    "enabled": true,
+    "blacklist": [
+      "1password.exe",
+      "keepassxc.exe",
+      "keepass.exe",
+      "bitwarden.exe",
+      "dashlane.exe",
+      "enpass.exe"
+    ]
+  },
+  "scratchpad": {
+    "shortcut": "Alt+Shift+N"
+  },
+  "license": {
+    "devUnlock": false
+  },
+  "developer": {
+    "mockScenario": "busy"
+  }
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Cova Claude Bridge</title>
+    <style>
+      :root { color-scheme: dark; font: 13px/1.4 system-ui, "Segoe UI", sans-serif; }
+      body { margin: 0; width: 280px; padding: 14px; background: #111114; color: #f2f2f5; }
+      h1 { font-size: 14px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+      h1 img { width: 18px; height: 18px; }
+      .muted { color: #9a9aa6; font-size: 11px; }
+      .row { display: flex; gap: 6px; margin-top: 10px; }
+      input { flex: 1; min-width: 0; background: #1d1d22; color: inherit; border: 1px solid #2e2e36;
+        border-radius: 8px; padding: 6px 8px; font: 600 14px ui-monospace, monospace; letter-spacing: .2em;
+        text-transform: uppercase; }
+      button { background: #2a2a31; color: inherit; border: 0; border-radius: 999px; padding: 6px 12px;
+        font: inherit; cursor: pointer; }
+      button.primary { background: #7c5cff; color: #fff; }
+      button:disabled { opacity: .4; cursor: default; }
+      .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #666; margin-right: 6px; }
+      .dot.ok { background: #2dd4bf; } .dot.warn { background: #f5a524; } .dot.err { background: #f43f5e; }
+      #error { color: #f5a524; font-size: 11px; min-height: 14px; margin-top: 6px; }
+      #usage { margin-top: 8px; font-size: 11px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <h1><img src="icons/icon-32.png" alt="" /><span>Cova Claude Bridge</span></h1>
+    <div><span id="dot" class="dot"></span><span id="state"></span></div>
+    <div id="usage" class="muted"></div>
+    <form id="pairForm" class="row" autocomplete="off">
+      <input id="code" maxlength="11" spellcheck="false" aria-label="Eşleştirme kodu" placeholder="ABCD2345" />
+      <button id="pair" class="primary" type="submit">Eşleştir</button>
+    </form>
+    <p id="pairHint" class="muted"></p>
+    <div id="error" role="alert"></div>
+    <div class="row">
+      <button id="openUsage" type="button"></button>
+      <button id="unpair" type="button"></button>
+    </div>
+    <p id="privacy" class="muted"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>

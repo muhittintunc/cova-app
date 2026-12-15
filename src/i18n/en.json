@@ -1,0 +1,272 @@
+{
+  "tray": {
+    "tooltip": "Cova",
+    "show": "Show island",
+    "hide": "Hide island",
+    "theme": "Theme",
+    "language": "Language",
+    "scenario": "Demo scenario",
+    "reducedMotion": "Reduce motion",
+    "quit": "Quit Cova",
+    "hud": "Volume/brightness overlay",
+    "micMute": "Mute microphone"
+  },
+  "theme": {
+    "obsidian_dark": "Obsidian Dark",
+    "frosted_glass": "Frosted Glass",
+    "pure_oled": "Pure OLED",
+    "dynamic_album_tint": "Album Tint"
+  },
+  "language": {
+    "tr": "Türkçe",
+    "en": "English"
+  },
+  "scenario": {
+    "calm": "Calm",
+    "busy": "Busy",
+    "meeting": "Meeting",
+    "limit_warning": "Limit warning",
+    "screenshot_demo": "Screenshot"
+  },
+  "tabs": {
+    "media": "Media",
+    "ai": "AI",
+    "system": "System",
+    "shelf": "Shelf",
+    "focus": "Focus",
+    "clipboard": "Clipboard",
+    "notes": "Notes"
+  },
+  "media": {
+    "nothing": "Nothing playing",
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Next",
+    "previous": "Previous",
+    "from": "from {{app}}",
+    "seek": "Track position"
+  },
+  "ai": {
+    "title": "Claude usage",
+    "session": "5-hour session",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "resetsIn": "Resets in {{hours}} h {{minutes}} min",
+    "resetsInMinutes": "Resets in {{minutes}} min",
+    "active": "Claude is working",
+    "idle": "Claude is idle",
+    "estimated": "estimated",
+    "noData": "No usage data",
+    "pct": "{{pct}}%",
+    "source": {
+      "mock": "Demo",
+      "local_cli": "Local estimate",
+      "admin_api": "Admin API",
+      "browser_bridge": "Browser"
+    },
+    "alert": {
+      "amber": "You're getting close to the limit",
+      "red": "Limit almost reached"
+    },
+    "weeklyModel": "Weekly · {{label}}",
+    "stale": "stale",
+    "tokens": "{{value}} tokens",
+    "cliLine": "Local CLI: {{messages}} messages · {{tokens}} tokens",
+    "refresh": "Refresh",
+    "noDataHint": "Shows up when you use Claude Code or pair the browser bridge.",
+    "noPctHint": "set a 5-hour budget to see a percentage"
+  },
+  "system": {
+    "cpu": "CPU",
+    "ram": "RAM",
+    "network": "Network",
+    "down": "Download",
+    "up": "Upload",
+    "volume": "Volume",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "output": "Output",
+    "mic": "Microphone",
+    "micMute": "Mute microphone",
+    "micUnmute": "Unmute microphone",
+    "micMuted": "Microphone muted",
+    "battery": "Battery",
+    "charging": "Charging",
+    "noBattery": "No battery",
+    "pct": "{{pct}}%",
+    "realTelemetry": "Live readings",
+    "demoTelemetry": "Demo readings",
+    "brightness": "Brightness",
+    "outputLocked": "The output device can't be changed from Cova on this system"
+  },
+  "compact": {
+    "cpuHigh": "CPU {{pct}}%",
+    "aiActive": "Claude"
+  },
+  "notification": {
+    "btConnected": "{{name}} connected",
+    "btDisconnected": "{{name}} disconnected",
+    "btBattery": "Battery {{pct}}%",
+    "batteryLow": "Battery low: {{pct}}%",
+    "focusDone": "Focus time is up, take a break",
+    "breakDone": "Break is over, back to focus"
+  },
+  "privacy": {
+    "mic": "Microphone in use: {{apps}}",
+    "camera": "Camera in use: {{apps}}"
+  },
+  "island": {
+    "demo": "Demo data",
+    "scenario": "Scenario: {{name}}",
+    "hide": "Hide island",
+    "pinned": "Pinned"
+  },
+  "errors": {
+    "desktopOnly": "The Cova interface runs inside the desktop app.",
+    "command": "Couldn't do that: {{message}}",
+    "startup": "Cova couldn't start: {{message}}"
+  },
+  "hudMode": {
+    "cova_only": "Only from Cova",
+    "always": "On every change",
+    "off": "Off"
+  },
+  "hud": {
+    "volume": "Volume",
+    "brightness": "Brightness",
+    "muted": "Muted"
+  },
+  "aiSettings": {
+    "open": "AI settings",
+    "title": "AI settings",
+    "back": "Back",
+    "save": "Save",
+    "dir": {
+      "title": "Claude Code folder",
+      "none": "No folder found",
+      "placeholder": "C:\\Users\\name\\.claude",
+      "use": "Use",
+      "auto": "Detect automatically",
+      "invalid": "This folder can't be used.",
+      "origin": {
+        "custom": "custom",
+        "env": "CLAUDE_CONFIG_DIR",
+        "default": "automatic"
+      }
+    },
+    "limits": {
+      "title": "Alert thresholds and budget",
+      "budget": "5-hour token budget",
+      "budgetPlaceholder": "5-hour token budget (optional)",
+      "warn": "Warn %",
+      "critical": "Critical %",
+      "hint": "Without an exact percentage, local tokens are divided by this budget and shown with ~. Cache reads aren't counted.",
+      "badBudget": "The budget must be a positive whole number.",
+      "badPct": "The warning threshold must be below the critical one (1–100)."
+    },
+    "admin": {
+      "title": "Anthropic Admin API",
+      "key": "Admin key",
+      "stored": "The key is stored in Windows Credential Manager.",
+      "enabled": "Use the Admin API",
+      "clear": "Delete key",
+      "hint": "Only for API (Console) organizations; it doesn't show a personal Pro/Max limit. The key never leaves this device except to Anthropic.",
+      "save": "Save key"
+    },
+    "bridge": {
+      "title": "Browser bridge",
+      "enable": "Turn on the bridge",
+      "off": "Off",
+      "offHint": "No port is opened while it's off.",
+      "notPaired": "Not paired",
+      "waiting": "Waiting for the extension",
+      "connected": "Extension connected",
+      "connectedTab": "Extension connected · claude.ai open",
+      "pair": "Pair",
+      "cancel": "Cancel",
+      "unpair": "Unpair",
+      "codeExpires": "expires in {{time}}",
+      "attemptsLeft_one": "{{count}} attempt left",
+      "attemptsLeft_other": "{{count}} attempts left",
+      "pairHint": "Enter the code in the Cova Claude Bridge extension popup."
+    }
+  },
+  "selectorMiss": {
+    "title": "Couldn't read the claude.ai usage page: selectors (v{{version}}) didn't match.",
+    "detail": "Found {{progress}} progress bar(s); percent text {{percent}}. selectors.json needs an update.",
+    "percentYes": "present",
+    "percentNo": "missing"
+  },
+  "shelf": {
+    "title": "Shelf",
+    "copy": "Copy to clipboard",
+    "remove": "Remove from shelf",
+    "clear": "Clear shelf",
+    "empty": "Drop a file, text or link here",
+    "dropNow": "Release to drop",
+    "dragHint": "Drag into another app",
+    "rejected": {
+      "empty": "The dropped item is empty",
+      "too_large": "Item is too large for the shelf",
+      "write_failed": "Couldn't save the item",
+      "other": "Couldn't add this item to the shelf"
+    }
+  },
+  "focus": {
+    "phase": {
+      "idle": "Ready",
+      "focus": "Focus",
+      "break": "Break"
+    },
+    "paused": "Paused",
+    "plan": "{{focus}} min focus, {{rest}} min break",
+    "progress": "{{pct}}% done",
+    "start": "Start",
+    "pause": "Pause",
+    "resume": "Resume",
+    "skip": "Skip",
+    "stop": "Stop",
+    "presets": "Preset",
+    "preset": {
+      "classic": "{{focus}}/{{rest}}",
+      "long": "{{focus}}/{{rest}}",
+      "custom": "Custom"
+    },
+    "customFocus": "Focus (min)",
+    "customBreak": "Break (min)",
+    "soundOn": "Sound on",
+    "soundOff": "Sound off",
+    "completed": "{{count}} focus blocks this session"
+  },
+  "clipboard": {
+    "enabled": "Clipboard history",
+    "blacklist": "Blacklist ({{count}})",
+    "blacklistHint": "Copies made while these apps are in front aren't saved.",
+    "blacklistAdd": "Add app",
+    "blacklistRemove": "Remove {{name}}",
+    "clear": "Clear history",
+    "off": "Clipboard history is off",
+    "empty": "Nothing copied yet",
+    "paste": "Paste into previous window",
+    "copy": "Copy to clipboard",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "remove": "Delete",
+    "pinsNotSaved": "Pinned items aren't saved to disk on this system",
+    "skipped": {
+      "disabled": "Clipboard history is off",
+      "excluded_format": "Sensitive content wasn't saved",
+      "app_blacklisted": "Copy from a blacklisted app wasn't saved",
+      "empty": "Empty copy skipped",
+      "too_large": "Copy too large, skipped"
+    }
+  },
+  "notes": {
+    "title": "Quick Note",
+    "placeholder": "Write what's on your mind…",
+    "escHint": "Esc closes and returns focus to the previous window",
+    "clickHint": "Click to start typing",
+    "shortcut": "Shortcut",
+    "shortcutFailed": "Couldn't register the shortcut"
+  }
+}

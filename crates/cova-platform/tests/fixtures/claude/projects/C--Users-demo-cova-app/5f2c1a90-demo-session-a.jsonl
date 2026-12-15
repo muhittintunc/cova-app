@@ -1,0 +1,11 @@
+{"type":"summary","summary":"Demo oturum özeti","leafUuid":"u0"}
+{"type":"user","timestamp":"2026-12-15T09:11:58.120Z","sessionId":"sess-a","message":{"role":"user","content":"merhaba"}}
+{"type":"assistant","timestamp":"2026-12-15T09:12:03.512Z","sessionId":"sess-a","requestId":"req-a1","message":{"id":"msg-a1","model":"claude-demo-model","role":"assistant","usage":{"input_tokens":1200,"output_tokens":340,"cache_creation_input_tokens":5000,"cache_read_input_tokens":0}}}
+{"type":"assistant","timestamp":"2026-12-15T09:12:03.990Z","sessionId":"sess-a","requestId":"req-a1","message":{"id":"msg-a1","model":"claude-demo-model","role":"assistant","usage":{"input_tokens":1200,"output_tokens":340,"cache_creation_input_tokens":5000,"cache_read_input_tokens":0}}}
+{"type":"assistant","timestamp":"2026-12-15T09:40:00Z","sessionId":"sess-a","requestId":"req-a2","message":{"id":"msg-a2","model":"claude-demo-model","role":"assistant","usage":{"input_tokens":800,"output_tokens":1500,"cache_creation_input_tokens":0,"cache_read_input_tokens":20000}}}
+this line is not json at all
+{"type":"assistant","timestamp":"2026-12-15T09:41:00Z","sessionId":"sess-a","requestId":"req-a3","message":{"id":"msg-a3","model":"<synthetic>","role":"assistant","usage":{"input_tokens":0,"output_tokens":0}}}
+{"type":"assistant","timestamp":"2026-12-15T09:42:00Z","sessionId":"sess-a","requestId":"req-a4","message":{"id":"msg-a4","model":"claude-demo-model","role":"assistant","usage":{"input_tokens":0,"output_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
+{"type":"assistant","timestamp":"bozuk-zaman","sessionId":"sess-a","requestId":"req-a5","message":{"id":"msg-a5","model":"claude-demo-model","usage":{"input_tokens":5,"output_tokens":5}}}
+
+{"type":"assistant","timestamp":"2026-12-15T09:43:00Z","sessionId":"sess-a","requestId":"req-a6","message":{"id":"msg-a6","model":"claude-demo-model","usage":{"input_tokens":10,

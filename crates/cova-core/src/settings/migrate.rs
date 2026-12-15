@@ -1,0 +1,223 @@
+//! Ayar şeması göçleri.
+//!
+//! Göçler `serde_json::Value` üzerinde çalışır; böylece eski bir sürümün tipini kodda
+//! tutmak gerekmez. Her göç `from` sürümünden `from + 1` sürümüne geçirir.
+
+use serde_json::{Map, Value, json};
+
+use super::schema::SCHEMA_VERSION;
+use crate::CoreError;
+
+type Migration = fn(&mut Map<String, Value>);
+
+/// `MIGRATIONS[i]`, sürüm `i + 1`'den `i + 2`'ye geçirir.
+const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5];
+
+/// v1 → v2 (15 Aralık 2026 onayı):
+/// - `shelf.dwellMs` eklendi (180 ms sürükleme bekleme eşiği),
+/// - `ai.claudeDirOverride` eklendi (özel `.claude` dizini; varsayılan yok),
+/// - `developer.mockMode` kaldırıldı (mock kararı artık platform/ortam değişkeninde).
+fn v1_to_v2(root: &mut Map<String, Value>) {
+    let shelf = root
+        .entry("shelf")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(shelf) = shelf {
+        shelf.entry("dwellMs").or_insert(json!(180));
+    }
+    if let Some(Value::Object(dev)) = root.get_mut("developer") {
+        dev.remove("mockMode");
+    }
+}
+
+/// v2 → v3 (Faz 2):
+/// - `system.hudMode` eklendi (Karar K4-b: yalnızca Cova üzerinden yapılan değişimde),
+/// - `fullscreen` bölümü eklendi (kenarlıksız tam ekran davranışı + kara liste).
+fn v2_to_v3(root: &mut Map<String, Value>) {
+    let system = root
+        .entry("system")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(system) = system {
+        system.entry("hudMode").or_insert(json!("cova_only"));
+    }
+    let fullscreen = root
+        .entry("fullscreen")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(fs) = fullscreen {
+        fs.entry("borderlessMode").or_insert(json!("hide"));
+        fs.entry("blacklist").or_insert(json!([]));
+    }
+}
+
+/// v3 → v4 (Faz 3): `bridge` bölümü eklendi; köprü varsayılan olarak kapalı.
+fn v3_to_v4(root: &mut Map<String, Value>) {
+    let bridge = root
+        .entry("bridge")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(b) = bridge {
+        b.entry("enabled").or_insert(json!(false));
+        b.entry("extensionId").or_insert(Value::Null);
+    }
+}
+
+/// v4 → v5 (Faz 4): `focus`, `clipboard` ve `scratchpad` bölümleri eklendi.
+/// Pano varsayılan olarak açık, şifre yöneticileri kara listede; Hızlı Not
+/// kısayolu `Alt+Shift+N`.
+fn v4_to_v5(root: &mut Map<String, Value>) {
+    let defaults = super::schema::Settings::default();
+    for (key, value) in [
+        ("focus", serde_json::to_value(&defaults.focus)),
+        ("clipboard", serde_json::to_value(&defaults.clipboard)),
+        ("scratchpad", serde_json::to_value(&defaults.scratchpad)),
+    ] {
+        let Ok(Value::Object(fresh)) = value else {
+            continue;
+        };
+        let section = root.entry(key).or_insert_with(|| Value::Object(Map::new()));
+        if let Value::Object(existing) = section {
+            for (k, v) in fresh {
+                existing.entry(k).or_insert(v);
+            }
+        }
+    }
+}
+
+fn version_of(root: &Map<String, Value>) -> u32 {
+    root.get("schemaVersion")
+        .and_then(Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+        // Sürüm alanı olmayan dosya, ilk yayımlanan şema (v1) kabul edilir.
+        .unwrap_or(1)
+        .max(1)
+}
+
+/// Ham JSON'u güncel sürüme taşır. Döndürülen bool, bir göç yapılıp yapılmadığını söyler.
+pub fn migrate(mut value: Value) -> Result<(Value, bool), CoreError> {
+    let Value::Object(root) = &mut value else {
+        return Err(CoreError::InvalidPatch("ayar kökü bir nesne değil".into()));
+    };
+    let found = version_of(root);
+    if found > SCHEMA_VERSION {
+        return Err(CoreError::SettingsTooNew {
+            found,
+            supported: SCHEMA_VERSION,
+        });
+    }
+    let mut migrated = false;
+    for v in found..SCHEMA_VERSION {
+        let idx = usize::try_from(v - 1).unwrap_or(usize::MAX);
+        if let Some(step) = MIGRATIONS.get(idx) {
+            step(root);
+            migrated = true;
+        }
+    }
+    root.insert("schemaVersion".into(), json!(SCHEMA_VERSION));
+    Ok((value, migrated))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::Settings;
+
+    #[test]
+    fn every_version_step_has_a_migration() {
+        assert_eq!(
+            MIGRATIONS.len(),
+            usize::try_from(SCHEMA_VERSION - 1).unwrap()
+        );
+    }
+
+    #[test]
+    fn v1_file_is_upgraded() {
+        let v1 = json!({
+            "schemaVersion": 1,
+            "general": { "language": "en" },
+            "developer": { "mockMode": true, "mockScenario": "calm" }
+        });
+        let (v2, migrated) = migrate(v1).unwrap();
+        assert!(migrated);
+        assert_eq!(v2["schemaVersion"], SCHEMA_VERSION);
+        assert_eq!(v2["shelf"]["dwellMs"], 180);
+        assert!(v2["developer"].get("mockMode").is_none());
+        let s: Settings = serde_json::from_value(v2).unwrap();
+        assert_eq!(s.shelf.dwell_ms, 180);
+        assert_eq!(s.ai.claude_dir_override, None);
+    }
+
+    #[test]
+    fn v2_file_gets_hud_mode_and_fullscreen() {
+        let v2 = json!({
+            "schemaVersion": 2,
+            "system": { "batteryWarnPct": 15 },
+            "fullscreen": { "blacklist": ["game.exe"] }
+        });
+        let (v3, migrated) = migrate(v2).unwrap();
+        assert!(migrated);
+        assert_eq!(v3["system"]["hudMode"], "cova_only");
+        assert_eq!(v3["system"]["batteryWarnPct"], 15, "var olan değer korunur");
+        assert_eq!(v3["fullscreen"]["borderlessMode"], "hide");
+        assert_eq!(v3["fullscreen"]["blacklist"], json!(["game.exe"]));
+        let s: Settings = serde_json::from_value(v3).unwrap();
+        assert_eq!(s.system.hud_mode, crate::model::HudMode::CovaOnly);
+        assert_eq!(s.fullscreen.blacklist, vec!["game.exe".to_string()]);
+    }
+
+    #[test]
+    fn v3_file_gets_disabled_bridge() {
+        let v3 = json!({ "schemaVersion": 3, "ai": { "sessionTokenBudget": 500000 } });
+        let (v4, migrated) = migrate(v3).unwrap();
+        assert!(migrated);
+        assert_eq!(v4["schemaVersion"], SCHEMA_VERSION);
+        assert_eq!(v4["bridge"]["enabled"], false);
+        assert_eq!(v4["ai"]["sessionTokenBudget"], 500000);
+        let s: Settings = serde_json::from_value(v4).unwrap();
+        assert!(!s.bridge.enabled);
+        assert_eq!(s.bridge.extension_id, None);
+    }
+
+    #[test]
+    fn v4_file_gets_productivity_defaults() {
+        let v4 = json!({
+            "schemaVersion": 4,
+            "clipboard": { "enabled": false },
+            "bridge": { "enabled": true }
+        });
+        let (v5, migrated) = migrate(v4).unwrap();
+        assert!(migrated);
+        assert_eq!(v5["schemaVersion"], 5);
+        assert_eq!(v5["clipboard"]["enabled"], false, "var olan değer korunur");
+        assert_eq!(v5["clipboard"]["blacklist"][0], "1password.exe");
+        assert_eq!(v5["scratchpad"]["shortcut"], "Alt+Shift+N");
+        assert_eq!(v5["focus"]["preset"], "classic");
+        assert_eq!(v5["bridge"]["enabled"], true);
+        let s: Settings = serde_json::from_value(v5).unwrap();
+        assert!(!s.clipboard.enabled);
+        assert!(s.focus.sound);
+    }
+
+    #[test]
+    fn missing_version_counts_as_v1() {
+        let (v, migrated) = migrate(json!({ "shelf": { "dwellMs": 250 } })).unwrap();
+        assert!(migrated);
+        assert_eq!(v["shelf"]["dwellMs"], 250, "var olan değer ezilmez");
+    }
+
+    #[test]
+    fn current_version_is_untouched() {
+        let (_, migrated) = migrate(json!({ "schemaVersion": SCHEMA_VERSION })).unwrap();
+        assert!(!migrated);
+    }
+
+    #[test]
+    fn newer_version_is_rejected() {
+        assert!(matches!(
+            migrate(json!({ "schemaVersion": 99 })),
+            Err(CoreError::SettingsTooNew { found: 99, .. })
+        ));
+    }
+
+    #[test]
+    fn non_object_is_rejected() {
+        assert!(migrate(json!([1, 2])).is_err());
+    }
+}

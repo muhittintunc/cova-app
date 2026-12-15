@@ -1,0 +1,297 @@
+/** Faz 4 arayüz testleri: raf, odak, pano, hızlı not ve olay bağlama. */
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { I18nextProvider } from "react-i18next";
+import { beforeEach, describe, expect, it } from "vitest";
+import { expandPinned, startProductivity } from "../app/productivity";
+import { NotificationCapsule } from "../components/island/NotificationCapsule";
+import {
+  ProgressBorder,
+  roundedRectPath,
+} from "../components/island/ProgressBorder";
+import { i18n } from "../i18n";
+import type { ClipItem } from "../ipc/bindings/ClipItem";
+import type { FocusState } from "../ipc/bindings/FocusState";
+import type { ShelfItem } from "../ipc/bindings/ShelfItem";
+import { setTransport } from "../ipc/transport";
+import { initialData, useDataStore } from "../stores/data";
+import { emptyLayout, initialMachine, useIslandStore } from "../stores/island";
+import {
+  focusProgress,
+  idleFocus,
+  initialProductivity,
+  useProductivityStore,
+} from "../stores/productivity";
+import { FakeTransport, settingsFixture } from "../test/fakeTransport";
+import { ClipboardPanel, normalizeExeName } from "./clipboard/ClipboardPanel";
+import { FocusPanel, presetMinutes } from "./focus/FocusPanel";
+import { ScratchpadPanel } from "./notes/ScratchpadPanel";
+import { ShelfPanel, textFromDataTransfer } from "./shelf/ShelfPanel";
+
+let fake: FakeTransport;
+
+function mount(node: ReactNode) {
+  return render(<I18nextProvider i18n={i18n}>{node}</I18nextProvider>);
+}
+
+function dt(data: Record<string, string>): DataTransfer {
+  return { getData: (t: string) => data[t] ?? "" } as unknown as DataTransfer;
+}
+
+function shelfItem(p: Partial<ShelfItem>): ShelfItem {
+  return {
+    id: 1,
+    kind: "file",
+    displayName: "rapor.pdf",
+    path: "C:\\Users\\demo\\rapor.pdf",
+    owned: false,
+    preview: null,
+    sizeBytes: 1536,
+    addedAtMs: 0,
+    ...p,
+  };
+}
+
+function clip(p: Partial<ClipItem>): ClipItem {
+  return {
+    id: 1,
+    kind: "text",
+    text: "merhaba",
+    files: [],
+    preview: "merhaba",
+    pinned: false,
+    copiedAtMs: 0,
+    sourceApp: "notepad.exe",
+    ...p,
+  };
+}
+
+const running: FocusState = {
+  phase: "focus",
+  paused: false,
+  preset: "classic",
+  totalMs: 25 * 60_000,
+  remainingMs: 15 * 60_000,
+  completedFocus: 2,
+};
+
+beforeEach(async () => {
+  await i18n.changeLanguage("tr");
+  fake = new FakeTransport();
+  setTransport(fake);
+  useDataStore.setState({ ...initialData, settings: settingsFixture });
+  useIslandStore.setState({
+    machine: initialMachine,
+    layout: emptyLayout,
+    pointer: { inside: false, dragHover: false },
+  });
+  useProductivityStore.setState(initialProductivity);
+});
+
+describe("yardımcılar", () => {
+  it("focusProgress geçen süreyi 0..1 verir, boştayken 0", () => {
+    expect(focusProgress(idleFocus)).toBe(0);
+    expect(focusProgress(running)).toBeCloseTo(0.4);
+    expect(focusProgress({ ...running, remainingMs: -5 })).toBe(1);
+  });
+
+  it("roundedRectPath üst ortadan başlar ve kapanır", () => {
+    const d = roundedRectPath(200, 40, 20);
+    expect(d.startsWith("M 100")).toBe(true);
+    expect(d.trim().endsWith("Z")).toBe(true);
+  });
+
+  it("presetMinutes ön ayarları ve sınırlanmış özel süreyi verir", () => {
+    const s = { customFocusMin: 500, customBreakMin: 0 };
+    expect(presetMinutes("classic", s)).toEqual([25, 5]);
+    expect(presetMinutes("long", s)).toEqual([50, 10]);
+    expect(presetMinutes("custom", s)).toEqual([180, 1]);
+  });
+
+  it("normalizeExeName kara liste girdisini exe adına çevirir", () => {
+    expect(normalizeExeName("  KeePassXC ")).toBe("keepassxc.exe");
+    expect(normalizeExeName("C:\\Apps\\1Password.EXE")).toBe("1password.exe");
+    expect(normalizeExeName("   ")).toBeNull();
+  });
+
+  it("textFromDataTransfer önce bağlantıyı, sonra düz metni alır", () => {
+    expect(
+      textFromDataTransfer(
+        dt({ "text/uri-list": "# yorum\nhttps://ornek.test/a", "text/plain": "x" }),
+      ),
+    ).toBe("https://ornek.test/a");
+    expect(textFromDataTransfer(dt({ "text/plain": "not" }))).toBe("not");
+    expect(textFromDataTransfer(dt({ "text/plain": "  " }))).toBeNull();
+  });
+});
+
+describe("ProgressBorder", () => {
+  const shape = { width: 560, height: 268, radius: 40 };
+  it("boştayken çizilmez", () => {
+    const { container } = mount(<ProgressBorder shape={shape} focus={idleFocus} />);
+    expect(container.querySelector("[data-testid=progress-border]")).toBeNull();
+  });
+  it("çalışırken ilerlemeyi dashoffset olarak çizer", () => {
+    mount(<ProgressBorder shape={shape} focus={running} />);
+    const el = screen.getByTestId("progress-border");
+    expect(el.dataset.phase).toBe("focus");
+    expect(Number(el.dataset.progress)).toBeCloseTo(0.4);
+  });
+});
+
+describe("ShelfPanel", () => {
+  it("öğeleri listeler; kopyala ve kaldır komut gönderir", () => {
+    useProductivityStore.setState({ shelf: [shelfItem({})] });
+    mount(<ShelfPanel />);
+    expect(screen.getByText("rapor.pdf")).toBeTruthy();
+    expect(screen.getByText("1/10")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Panoya kopyala"));
+    fireEvent.click(screen.getByLabelText("Raftan kaldır"));
+    expect(fake.called("shelf_copy")[0]?.args).toEqual({ id: 1 });
+    expect(fake.called("shelf_remove")[0]?.args).toEqual({ id: 1 });
+  });
+
+  it("4 px sürüklemeden sonra yerel dışarı sürüklemeyi başlatır", () => {
+    useProductivityStore.setState({ shelf: [shelfItem({ id: 7 })] });
+    mount(<ShelfPanel />);
+    const row = screen.getByText("rapor.pdf").closest("li");
+    if (row === null) throw new Error("satır yok");
+    fireEvent.pointerDown(row, { button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(row, { buttons: 1, clientX: 2, clientY: 0 });
+    expect(fake.called("shelf_start_drag_out")).toHaveLength(0);
+    fireEvent.pointerMove(row, { buttons: 1, clientX: 10, clientY: 0 });
+    expect(fake.called("shelf_start_drag_out")[0]?.args).toEqual({ id: 7 });
+  });
+
+  it("HTML5 bırakması metni rafa ekler, ret nedenini gösterir", () => {
+    useProductivityStore.setState({ shelfRejected: "too_large" });
+    mount(<ShelfPanel />);
+    fireEvent.drop(screen.getByTestId("shelf-panel"), {
+      dataTransfer: dt({ "text/plain": "kısa not" }),
+    });
+    expect(fake.called("shelf_add_text")[0]?.args).toEqual({ text: "kısa not" });
+    expect(screen.getByRole("alert").textContent).toContain("çok büyük");
+  });
+});
+
+describe("FocusPanel", () => {
+  it("boştayken ön ayar süresini gösterir ve başlatır", () => {
+    mount(<FocusPanel />);
+    expect(screen.getByTestId("focus-clock").textContent).toBe("25:00");
+    fireEvent.click(screen.getByLabelText("Başlat"));
+    expect(fake.called("focus_command")[0]?.args).toEqual({
+      command: { kind: "start", preset: "classic" },
+    });
+  });
+
+  it("çalışırken kalan süre, duraklat ve atla", () => {
+    useProductivityStore.setState({ focus: running });
+    mount(<FocusPanel />);
+    expect(screen.getByTestId("focus-clock").textContent).toBe("15:00");
+    fireEvent.click(screen.getByLabelText("Duraklat"));
+    fireEvent.click(screen.getByLabelText("Atla"));
+    expect(fake.called("focus_command").map((c) => c.args)).toEqual([
+      { command: { kind: "pause" } },
+      { command: { kind: "skip" } },
+    ]);
+  });
+});
+
+describe("ClipboardPanel", () => {
+  it("öğeleri gösterir; yapıştır, sabitle ve temizle komut gönderir", () => {
+    useProductivityStore.setState({
+      clipboard: {
+        items: [clip({ id: 3 }), clip({ id: 4, preview: "sabit", pinned: true })],
+        pinsPersisted: true,
+        enabled: true,
+      },
+    });
+    mount(<ClipboardPanel />);
+    expect(screen.getAllByTestId("clip-row")).toHaveLength(2);
+    const [firstPaste] = screen.getAllByLabelText("Önceki pencereye yapıştır");
+    if (firstPaste === undefined) throw new Error("düğme yok");
+    fireEvent.click(firstPaste);
+    fireEvent.click(screen.getByLabelText("Sabitle"));
+    fireEvent.click(screen.getByText("Geçmişi temizle"));
+    expect(fake.called("clipboard_paste")[0]?.args).toEqual({ id: 3 });
+    expect(fake.called("clipboard_pin")[0]?.args).toEqual({ id: 3, pinned: true });
+    expect(fake.called("clipboard_clear")).toHaveLength(1);
+  });
+
+  it("atlanan kopyanın yalnızca nedenini ve kaydedilmeyen sabitleri bildirir", () => {
+    useProductivityStore.setState({
+      clipboard: { items: [clip({ pinned: true })], pinsPersisted: false, enabled: true },
+      clipSkipped: { reason: "app_blacklisted", seq: 1 },
+    });
+    mount(<ClipboardPanel />);
+    expect(screen.getByTestId("clip-skipped").textContent).toContain("Kara listedeki");
+    expect(screen.getByRole("status").textContent).toContain("kaydedilmiyor");
+  });
+});
+
+describe("ScratchpadPanel", () => {
+  it("notu yükler, yazınca odak açar ve kaydeder, Esc ile kapatır", async () => {
+    fake.reply("scratchpad_load", "ilk satır");
+    mount(<ScratchpadPanel />);
+    const area = await screen.findByDisplayValue("ilk satır");
+    fireEvent.pointerDown(area);
+    expect(fake.called("scratchpad_open")).toHaveLength(1);
+    fireEvent.change(area, { target: { value: "ilk satır\nikinci" } });
+    expect(fake.called("scratchpad_save")[0]?.args).toEqual({
+      text: "ilk satır\nikinci",
+    });
+    fireEvent.keyDown(area, { key: "Escape" });
+    expect(fake.called("scratchpad_close")).toHaveLength(1);
+  });
+});
+
+describe("olay bağlama", () => {
+  it("Hızlı Not açılınca Not sekmesine geçer ve ada sabitlenip genişler", async () => {
+    const stop = await startProductivity();
+    act(() => {
+      fake.emit("scratchpad://state", { open: true });
+    });
+    expect(useProductivityStore.getState().tab).toBe("notes");
+    expect(useProductivityStore.getState().scratchpadOpen).toBe(true);
+    const m = useIslandStore.getState().machine;
+    expect(m.mode).toBe("expanded");
+    expect(m.pinned).toBe(true);
+    stop();
+  });
+
+  it("rafa sürükleme Raf sekmesini açar, odak durumu mağazaya yazılır", async () => {
+    const stop = await startProductivity();
+    act(() => {
+      fake.emit("shelf://drag", { active: true });
+      fake.emit("focus://state", running);
+    });
+    const s = useProductivityStore.getState();
+    expect(s.tab).toBe("shelf");
+    expect(s.shelfDragActive).toBe(true);
+    expect(s.focus.remainingMs).toBe(running.remainingMs);
+    stop();
+  });
+
+  it("expandPinned zaten sabitken bir şey yapmaz", () => {
+    useIslandStore.setState({
+      machine: { ...initialMachine, mode: "expanded", pinned: true },
+    });
+    expandPinned();
+    expect(useIslandStore.getState().machine.pinned).toBe(true);
+  });
+});
+
+describe("NotificationCapsule", () => {
+  it("odak bitişini gösterir", () => {
+    mount(
+      <NotificationCapsule
+        n={{
+          id: 1,
+          kind: { type: "focus_finished", phase: "focus", next: "break" },
+        } as never}
+      />,
+    );
+    expect(screen.getByText(/mola zamanı/)).toBeTruthy();
+  });
+});
+

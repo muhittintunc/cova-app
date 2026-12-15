@@ -1,0 +1,272 @@
+{
+  "tray": {
+    "tooltip": "Cova",
+    "show": "Adayı göster",
+    "hide": "Adayı gizle",
+    "theme": "Tema",
+    "language": "Dil",
+    "scenario": "Demo senaryosu",
+    "reducedMotion": "Hareketi azalt",
+    "quit": "Cova'dan çık",
+    "hud": "Ses/parlaklık göstergesi",
+    "micMute": "Mikrofonu sustur"
+  },
+  "theme": {
+    "obsidian_dark": "Obsidyen Koyu",
+    "frosted_glass": "Buzlu Cam",
+    "pure_oled": "Saf OLED",
+    "dynamic_album_tint": "Albüm Rengi"
+  },
+  "language": {
+    "tr": "Türkçe",
+    "en": "English"
+  },
+  "scenario": {
+    "calm": "Sakin",
+    "busy": "Yoğun",
+    "meeting": "Toplantı",
+    "limit_warning": "Limit uyarısı",
+    "screenshot_demo": "Ekran görüntüsü"
+  },
+  "tabs": {
+    "media": "Medya",
+    "ai": "AI",
+    "system": "Sistem",
+    "shelf": "Raf",
+    "focus": "Odak",
+    "clipboard": "Pano",
+    "notes": "Not"
+  },
+  "media": {
+    "nothing": "Çalan bir şey yok",
+    "play": "Oynat",
+    "pause": "Duraklat",
+    "next": "Sonraki",
+    "previous": "Önceki",
+    "from": "{{app}} üzerinden",
+    "seek": "Şarkı konumu"
+  },
+  "ai": {
+    "title": "Claude kullanımı",
+    "session": "5 saatlik oturum",
+    "weekly": "Haftalık",
+    "monthly": "Aylık",
+    "resetsIn": "{{hours}} sa {{minutes}} dk sonra sıfırlanır",
+    "resetsInMinutes": "{{minutes}} dk sonra sıfırlanır",
+    "active": "Claude çalışıyor",
+    "idle": "Claude beklemede",
+    "estimated": "tahmini",
+    "noData": "Kullanım verisi yok",
+    "pct": "%{{pct}}",
+    "source": {
+      "mock": "Demo",
+      "local_cli": "Yerel tahmin",
+      "admin_api": "Admin API",
+      "browser_bridge": "Tarayıcı"
+    },
+    "alert": {
+      "amber": "Limite yaklaşıyorsun",
+      "red": "Limit neredeyse doldu"
+    },
+    "weeklyModel": "Haftalık · {{label}}",
+    "stale": "eski",
+    "tokens": "{{value}} token",
+    "cliLine": "Yerel CLI: {{messages}} mesaj · {{tokens}} token",
+    "refresh": "Yenile",
+    "noDataHint": "Claude Code kullandığında veya tarayıcı köprüsünü eşleştirdiğinde burada görünür.",
+    "noPctHint": "yüzde için 5 saatlik bütçe tanımla"
+  },
+  "system": {
+    "cpu": "CPU",
+    "ram": "RAM",
+    "network": "Ağ",
+    "down": "İndirme",
+    "up": "Yükleme",
+    "volume": "Ses",
+    "mute": "Sesi kapat",
+    "unmute": "Sesi aç",
+    "output": "Çıkış",
+    "mic": "Mikrofon",
+    "micMute": "Mikrofonu kapat",
+    "micUnmute": "Mikrofonu aç",
+    "micMuted": "Mikrofon kapalı",
+    "battery": "Pil",
+    "charging": "Şarj oluyor",
+    "noBattery": "Pil yok",
+    "pct": "%{{pct}}",
+    "realTelemetry": "Gerçek ölçüm",
+    "demoTelemetry": "Demo ölçüm",
+    "brightness": "Parlaklık",
+    "outputLocked": "Çıkış cihazı bu sistemde Cova'dan değiştirilemiyor"
+  },
+  "compact": {
+    "cpuHigh": "CPU %{{pct}}",
+    "aiActive": "Claude"
+  },
+  "notification": {
+    "btConnected": "{{name}} bağlandı",
+    "btDisconnected": "{{name}} ayrıldı",
+    "btBattery": "Pil %{{pct}}",
+    "batteryLow": "Pil azaldı: %{{pct}}",
+    "focusDone": "Odak süresi bitti, mola zamanı",
+    "breakDone": "Mola bitti, odağa dönme zamanı"
+  },
+  "privacy": {
+    "mic": "Mikrofon kullanımda: {{apps}}",
+    "camera": "Kamera kullanımda: {{apps}}"
+  },
+  "island": {
+    "demo": "Demo verisi",
+    "scenario": "Senaryo: {{name}}",
+    "hide": "Adayı gizle",
+    "pinned": "Sabitlendi"
+  },
+  "errors": {
+    "desktopOnly": "Cova arayüzü masaüstü uygulamasının içinde çalışır.",
+    "command": "İşlem yapılamadı: {{message}}",
+    "startup": "Cova başlatılamadı: {{message}}"
+  },
+  "hudMode": {
+    "cova_only": "Yalnızca Cova'dan",
+    "always": "Her değişimde",
+    "off": "Kapalı"
+  },
+  "hud": {
+    "volume": "Ses",
+    "brightness": "Parlaklık",
+    "muted": "Sessiz"
+  },
+  "aiSettings": {
+    "open": "AI ayarları",
+    "title": "AI ayarları",
+    "back": "Geri",
+    "save": "Kaydet",
+    "dir": {
+      "title": "Claude Code klasörü",
+      "none": "Klasör bulunamadı",
+      "placeholder": "C:\\Users\\ad\\.claude",
+      "use": "Kullan",
+      "auto": "Otomatik algıla",
+      "invalid": "Bu klasör kullanılamıyor.",
+      "origin": {
+        "custom": "özel",
+        "env": "CLAUDE_CONFIG_DIR",
+        "default": "otomatik"
+      }
+    },
+    "limits": {
+      "title": "Uyarı eşikleri ve bütçe",
+      "budget": "5 saatlik token bütçesi",
+      "budgetPlaceholder": "5 saatlik token bütçesi (isteğe bağlı)",
+      "warn": "Uyarı %",
+      "critical": "Kritik %",
+      "hint": "Kesin yüzde yoksa yerel token sayısı bu bütçeye bölünür ve ~ ile gösterilir. Önbellekten okunan tokenlar sayılmaz.",
+      "badBudget": "Bütçe pozitif bir tam sayı olmalı.",
+      "badPct": "Uyarı eşiği kritik eşikten küçük olmalı (1–100)."
+    },
+    "admin": {
+      "title": "Anthropic Admin API",
+      "key": "Admin anahtarı",
+      "stored": "Anahtar Windows Kimlik Bilgisi Yöneticisi'nde kayıtlı.",
+      "enabled": "Admin API'yi kullan",
+      "clear": "Anahtarı sil",
+      "hint": "Yalnızca API (Console) organizasyonları içindir; kişisel Pro/Max limitini göstermez. Anahtar bu cihazdan çıkmaz, yalnızca Anthropic'e gider.",
+      "save": "Anahtarı kaydet"
+    },
+    "bridge": {
+      "title": "Tarayıcı köprüsü",
+      "enable": "Köprüyü aç",
+      "off": "Kapalı",
+      "offHint": "Kapalıyken hiçbir port açılmaz.",
+      "notPaired": "Eşleştirilmedi",
+      "waiting": "Uzantı bekleniyor",
+      "connected": "Uzantı bağlı",
+      "connectedTab": "Uzantı bağlı · claude.ai açık",
+      "pair": "Eşleştir",
+      "cancel": "İptal",
+      "unpair": "Eşleştirmeyi kaldır",
+      "codeExpires": "{{time}} içinde geçersiz olur",
+      "attemptsLeft_one": "{{count}} deneme hakkı",
+      "attemptsLeft_other": "{{count}} deneme hakkı",
+      "pairHint": "Kodu Cova Claude Bridge uzantısının penceresine gir."
+    }
+  },
+  "selectorMiss": {
+    "title": "claude.ai kullanım sayfası okunamadı: seçiciler (v{{version}}) eşleşmedi.",
+    "detail": "Sayfada {{progress}} ilerleme çubuğu bulundu, yüzde metni {{percent}}. selectors.json güncellenmeli.",
+    "percentYes": "var",
+    "percentNo": "yok"
+  },
+  "shelf": {
+    "title": "Raf",
+    "copy": "Panoya kopyala",
+    "remove": "Raftan kaldır",
+    "clear": "Rafı temizle",
+    "empty": "Dosya, metin ya da bağlantıyı buraya bırak",
+    "dropNow": "Bırakabilirsin",
+    "dragHint": "Başka bir uygulamaya sürükle",
+    "rejected": {
+      "empty": "Bırakılan öğe boş",
+      "too_large": "Öğe raf için çok büyük",
+      "write_failed": "Öğe kaydedilemedi",
+      "other": "Bu öğe rafa eklenemedi"
+    }
+  },
+  "focus": {
+    "phase": {
+      "idle": "Hazır",
+      "focus": "Odak",
+      "break": "Mola"
+    },
+    "paused": "Duraklatıldı",
+    "plan": "{{focus}} dk odak, {{rest}} dk mola",
+    "progress": "%{{pct}} tamamlandı",
+    "start": "Başlat",
+    "pause": "Duraklat",
+    "resume": "Devam et",
+    "skip": "Atla",
+    "stop": "Durdur",
+    "presets": "Ön ayar",
+    "preset": {
+      "classic": "{{focus}}/{{rest}}",
+      "long": "{{focus}}/{{rest}}",
+      "custom": "Özel"
+    },
+    "customFocus": "Odak (dk)",
+    "customBreak": "Mola (dk)",
+    "soundOn": "Uyarı sesi açık",
+    "soundOff": "Uyarı sesi kapalı",
+    "completed": "Bu oturumda {{count}} odak bloğu"
+  },
+  "clipboard": {
+    "enabled": "Pano geçmişi",
+    "blacklist": "Kara liste ({{count}})",
+    "blacklistHint": "Bu uygulamalar öndeyken kopyalananlar kaydedilmez.",
+    "blacklistAdd": "Uygulama ekle",
+    "blacklistRemove": "{{name}} kaldır",
+    "clear": "Geçmişi temizle",
+    "off": "Pano geçmişi kapalı",
+    "empty": "Henüz kopyalanan bir şey yok",
+    "paste": "Önceki pencereye yapıştır",
+    "copy": "Panoya kopyala",
+    "pin": "Sabitle",
+    "unpin": "Sabitlemeyi kaldır",
+    "remove": "Sil",
+    "pinsNotSaved": "Sabitlenenler bu sistemde diske kaydedilmiyor",
+    "skipped": {
+      "disabled": "Pano geçmişi kapalı",
+      "excluded_format": "Hassas içerik kaydedilmedi",
+      "app_blacklisted": "Kara listedeki uygulamadan kopyalanan kaydedilmedi",
+      "empty": "Boş kopya atlandı",
+      "too_large": "Çok büyük kopya atlandı"
+    }
+  },
+  "notes": {
+    "title": "Hızlı Not",
+    "placeholder": "Aklındakini yaz…",
+    "escHint": "Esc ile kapat, odak önceki pencereye döner",
+    "clickHint": "Yazmak için tıkla",
+    "shortcut": "Kısayol",
+    "shortcutFailed": "Kısayol kaydedilemedi"
+  }
+}

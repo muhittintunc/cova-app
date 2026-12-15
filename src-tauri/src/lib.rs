@@ -1,0 +1,293 @@
+//! Cova masaüstü kabuğu (Tauri v2). İş mantığı `cova-core`, işletim sistemi erişimi
+//! `cova-platform` içindedir; bu crate yalnızca bunları pencereye, tepsiye ve
+//! arayüze bağlar (ARCHITECTURE.md §4).
+
+mod bridge;
+mod commands;
+mod error;
+mod i18n;
+mod productivity;
+mod settings_io;
+mod shortcuts;
+mod sink;
+mod state;
+mod tray;
+mod window;
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use cova_core::island::PointerTracker;
+use cova_core::settings::{Settings, SettingsStore, apply_patch};
+use cova_platform::runtime::{self, RuntimeConfig};
+use cova_platform::{PlatformMode, PlatformServices, RawWindow};
+use parking_lot::Mutex;
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Manager, RunEvent};
+
+use crate::error::CmdResult;
+use crate::settings_io::SettingsSaver;
+use crate::state::AppState;
+
+/// Ayar değişikliğinin tek giriş noktası (arayüz, tepsi, geliştirici komutları).
+pub(crate) fn update_settings(app: &AppHandle, patch: &Value) -> CmdResult<Settings> {
+    let state = app.state::<AppState>();
+    let (old, new) = {
+        let mut guard = state.settings.lock();
+        let next = apply_patch(&guard, patch)?;
+        let old = std::mem::replace(&mut *guard, next.clone());
+        (old, next)
+    };
+    if old == new {
+        return Ok(new);
+    }
+    state.saver.schedule(new.clone());
+    state.runtime.configure(RuntimeConfig::from_settings(&new));
+    state.pointer.lock().set_dwell_ms(new.shelf.dwell_ms);
+    if old.bridge.enabled != new.bridge.enabled {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { bridge::apply(&app).await });
+    }
+
+    if old.developer.mock_scenario != new.developer.mock_scenario {
+        state
+            .services
+            .dev()
+            .set_scenario(new.developer.mock_scenario);
+        state.runtime.scenario_changed(new.developer.mock_scenario);
+    }
+    if (old.general.monitor != new.general.monitor
+        || old.general.top_margin_px != new.general.top_margin_px
+        || old.general.width_scale != new.general.width_scale)
+        && let Err(e) = window::place(app, &new)
+    {
+        tracing::warn!("ada yeniden konumlanamadı: {e}");
+    }
+    productivity::settings_changed(app, &old, &new);
+    if let Err(e) = app.emit("settings://changed", &new) {
+        tracing::warn!("ayar olayı gönderilemedi: {e}");
+    }
+    tray::refresh(app);
+    Ok(new)
+}
+
+pub(crate) fn set_island_visible(app: &AppHandle, visible: bool) {
+    let Some(win) = window::island(app) else {
+        return;
+    };
+    let result = if visible {
+        let s = app.state::<AppState>().settings();
+        window::place(app, &s).and_then(|()| win.show())
+    } else {
+        win.hide()
+    };
+    match result {
+        Ok(()) => {
+            app.state::<AppState>()
+                .island_visible
+                .store(visible, Ordering::Relaxed);
+            tray::refresh(app);
+        }
+        Err(e) => tracing::warn!("ada görünürlüğü değiştirilemedi: {e}"),
+    }
+}
+
+pub(crate) fn toggle_island(app: &AppHandle) {
+    let visible = app.state::<AppState>().is_visible();
+    set_island_visible(app, !visible);
+}
+
+fn init_tracing() {
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    // Testlerde veya ikinci çağrıda zaten kurulu olabilir; sorun değildir.
+    let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
+}
+
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let handle = app.handle().clone();
+    let config_dir = app.path().app_config_dir()?;
+    let store = SettingsStore::new(config_dir.join("settings.json"));
+    let settings = settings_io::load(&store);
+
+    let mode = PlatformMode::from_env();
+    let seed = cova_platform::mock::now_ms();
+    let services = PlatformServices::build(mode, settings.developer.mock_scenario, seed);
+    tracing::info!(
+        ?mode,
+        native_telemetry = services.native_telemetry,
+        "platform hazır"
+    );
+
+    let suppressed = Arc::new(AtomicBool::new(false));
+    let (runtime_handle, runtime_fut) = runtime::start(
+        &services,
+        RuntimeConfig::from_settings(&settings),
+        Arc::new(sink::TauriSink::new(
+            handle.clone(),
+            Arc::clone(&suppressed),
+        )),
+    );
+    tauri::async_runtime::spawn(Arc::clone(&services.mock).run());
+    if let Some(claude) = services.claude.clone() {
+        tauri::async_runtime::spawn(claude.run());
+    }
+    tauri::async_runtime::spawn(runtime_fut);
+
+    let browser_bridge = cova_bridge::Bridge::new(
+        Arc::new(bridge::SecretVault(Arc::clone(&services.secrets))),
+        env!("CARGO_PKG_VERSION"),
+        settings.bridge.extension_id.clone(),
+    );
+    bridge::spawn_forwarder(handle.clone(), &browser_bridge);
+
+    let pointer = Arc::new(Mutex::new(PointerTracker::new(
+        window::WINDOW_WIDTH,
+        window::DROP_ZONE_HEIGHT,
+        settings.shelf.dwell_ms,
+    )));
+    let shutting_down = Arc::new(AtomicBool::new(false));
+    let productivity = Arc::new(productivity::Productivity::new(
+        &handle, &services, &settings,
+    ));
+
+    app.manage(AppState {
+        services: services.clone(),
+        bridge: browser_bridge,
+        runtime: runtime_handle,
+        settings: Mutex::new(settings.clone()),
+        saver: SettingsSaver::spawn(store.clone()),
+        store,
+        pointer: Arc::clone(&pointer),
+        island_visible: AtomicBool::new(false),
+        shutting_down: Arc::clone(&shutting_down),
+        productivity,
+    });
+
+    #[cfg(target_os = "windows")]
+    if let Some(win) = window::island(&handle) {
+        let hwnd = win.hwnd()?;
+        services
+            .window
+            .make_tool_window(RawWindow(hwnd.0 as isize))?;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        // Linux'ta araç penceresi davranışını `skipTaskbar` sağlar.
+        services.window.make_tool_window(RawWindow(0))?;
+    }
+
+    tray::create(&handle, &settings, true)?;
+    set_island_visible(&handle, true);
+    // Pencere tıklamaları geçirerek başlar; imleç adaya gelince döngü açar.
+    // Linux'ta (tao/GTK) yerel pencere ancak gösterildikten sonra oluştuğu için
+    // bu çağrı `show()` sonrasına konur; Windows'ta sıra fark etmez.
+    if handle.state::<AppState>().is_visible()
+        && let Some(win) = window::island(&handle)
+    {
+        win.set_ignore_cursor_events(true)?;
+    }
+
+    // Raf, pano, Pomodoro ve Hızlı Not (Faz 4). Bırakma hedefi pencere görünür
+    // olduktan sonra bağlanır.
+    productivity::start(&handle);
+    shortcuts::apply(&handle, None, &settings.scratchpad.shortcut);
+
+    window::watch_display_changes(&handle, Arc::clone(&shutting_down));
+    if settings.bridge.enabled {
+        let app = handle.clone();
+        tauri::async_runtime::spawn(async move { bridge::apply(&app).await });
+    }
+
+    let visible_handle = handle.clone();
+    window::spawn_pointer_loop(
+        handle,
+        pointer,
+        Arc::clone(&services.window),
+        move || visible_handle.state::<AppState>().is_visible(),
+        suppressed,
+        shutting_down,
+    );
+    Ok(())
+}
+
+/// Uygulamayı başlatır.
+pub fn run() {
+    init_tracing();
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // İkinci kez açılırsa yeni süreç kapanır, mevcut ada görünür yapılır.
+            set_island_visible(app, true);
+        }))
+        .plugin(shortcuts::plugin())
+        .setup(setup)
+        .invoke_handler(tauri::generate_handler![
+            commands::ai::ai_refresh,
+            commands::ai::ai_claude_dir_info,
+            commands::ai::ai_validate_claude_dir,
+            commands::ai::ai_admin_key_stored,
+            commands::ai::ai_set_admin_key,
+            commands::ai::ai_clear_admin_key,
+            commands::bridge::bridge_status,
+            commands::bridge::bridge_set_enabled,
+            commands::bridge::bridge_start_pairing,
+            commands::bridge::bridge_cancel_pairing,
+            commands::bridge::bridge_unpair,
+            commands::app::app_info,
+            commands::app::dev_set_mock_scenario,
+            commands::island::island_get_snapshot,
+            commands::island::island_set_hit_region,
+            commands::island::island_hide,
+            commands::media::media_control,
+            commands::settings::settings_get,
+            commands::settings::settings_update,
+            commands::system::audio_set_volume,
+            commands::system::audio_set_muted,
+            commands::system::audio_set_output,
+            commands::system::mic_set_muted,
+            commands::system::audio_adjust_volume,
+            commands::system::brightness_set,
+            commands::system::brightness_adjust,
+            productivity::shelf_list,
+            productivity::shelf_remove,
+            productivity::shelf_clear,
+            productivity::shelf_add_text,
+            productivity::shelf_copy,
+            productivity::shelf_start_drag_out,
+            productivity::focus_state,
+            productivity::focus_command,
+            productivity::clipboard_list,
+            productivity::clipboard_pin,
+            productivity::clipboard_remove,
+            productivity::clipboard_clear,
+            productivity::clipboard_copy,
+            productivity::clipboard_paste,
+            productivity::scratchpad_load,
+            productivity::scratchpad_save,
+            productivity::scratchpad_open,
+            productivity::scratchpad_close,
+        ])
+        .build(tauri::generate_context!());
+
+    let app = match app {
+        Ok(app) => app,
+        Err(e) => {
+            tracing::error!("Cova başlatılamadı: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event
+            && let Some(state) = handle.try_state::<AppState>()
+        {
+            state.shutting_down.store(true, Ordering::Relaxed);
+            // Geçici raf parçaları silinir, bekleyen not yazılır.
+            state.productivity.shutdown();
+            // Bekleyen gecikmeli kayıt olsa bile son hâl senkron yazılır.
+            if let Err(e) = state.store.save(&state.settings()) {
+                tracing::error!("çıkışta ayarlar kaydedilemedi: {e}");
+            }
+        }
+    });
+}

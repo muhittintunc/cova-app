@@ -1,0 +1,54 @@
+[workspace]
+resolver = "3"
+members = ["crates/cova-core", "crates/cova-platform", "crates/cova-bridge", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "LicenseRef-Proprietary"
+authors = ["Muhittin Tunç"]
+
+[workspace.dependencies]
+cova-core = { path = "crates/cova-core" }
+cova-platform = { path = "crates/cova-platform" }
+cova-bridge = { path = "crates/cova-bridge" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
+async-trait = "0.1"
+parking_lot = "0.13"
+ts-rs = { version = "12", features = ["serde-json-impl", "no-serde-warnings"] }
+tempfile = "3"
+sysinfo = { version = "0.40", default-features = false, features = ["system", "network"] }
+# Albüm kapağı küçültme; yalnızca SMTC kapaklarında görülen biçimler (§2).
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp"] }
+# Faz 3 (§2, §9): yerel köprü, Admin API istemcisi, belirteç özeti ve rastgelelik.
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+sha2 = "0.11"
+getrandom = "0.3"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

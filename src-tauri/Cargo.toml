@@ -1,0 +1,42 @@
+[package]
+name = "cova"
+description = "Cova: Windows 11 için dinamik ada."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "cova_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+cova-core.workspace = true
+cova-platform.workspace = true
+cova-bridge.workspace = true
+tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-global-shortcut = "2"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+parking_lot.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Raftaki öğeleri başka uygulamalara sürüklemek için OLE DoDragDrop (§23).
+drag = "2.1"
+
+[features]
+# Satışa çıkan sürümde Ayarlar > Lisans'taki tek tık kilit açmayı gizler (ARCHITECTURE.md §12.4).
+hide-dev-unlock = []
+
+[lints]
+workspace = true

@@ -1,0 +1,205 @@
+@import "tailwindcss";
+
+/*
+ * Tema değişkenleri (ARCHITECTURE.md §9.3).
+ * Pencere saydamdır; yalnızca ada kapsülü boyanır.
+ */
+:root {
+  --tint-a: #6d5dfc;
+  --tint-b: #2dd4bf;
+  color-scheme: dark;
+  font-family:
+    "Segoe UI Variable Text",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    "Noto Sans",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+:root,
+:root[data-theme="obsidian_dark"] {
+  --island-bg: rgb(12 12 16 / 0.96);
+  --island-fg: #f4f4f7;
+  --island-muted: rgb(244 244 247 / 0.58);
+  --island-faint: rgb(255 255 255 / 0.08);
+  --island-border: rgb(255 255 255 / 0.07);
+  --island-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  --island-blur: none;
+  --accent: #8b7bff;
+  --glow-opacity: 0.55;
+}
+
+:root[data-theme="frosted_glass"] {
+  /* Gerçek arka plan bulanıklığı kapsülün yuvarlak şeklini izlemediği için (K6)
+     cam görünümü yarı saydam katmanlar ve iç bulanıklıkla taklit edilir. */
+  --island-bg: linear-gradient(
+    160deg,
+    rgb(58 62 78 / 0.78),
+    rgb(24 26 34 / 0.82)
+  );
+  --island-fg: #ffffff;
+  --island-muted: rgb(255 255 255 / 0.66);
+  --island-faint: rgb(255 255 255 / 0.12);
+  --island-border: rgb(255 255 255 / 0.18);
+  --island-shadow:
+    0 12px 34px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.18);
+  --island-blur: blur(18px) saturate(1.4);
+  --accent: #9ad7ff;
+  --glow-opacity: 0.4;
+}
+
+:root[data-theme="pure_oled"] {
+  --island-bg: #000;
+  --island-fg: #fff;
+  --island-muted: rgb(255 255 255 / 0.55);
+  --island-faint: rgb(255 255 255 / 0.07);
+  --island-border: transparent;
+  --island-shadow: none;
+  --island-blur: none;
+  --accent: #ffffff;
+  --glow-opacity: 0;
+}
+
+:root[data-theme="dynamic_album_tint"] {
+  --island-bg: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--tint-a) 38%, #0b0b10),
+    color-mix(in oklab, var(--tint-b) 26%, #0b0b10)
+  );
+  --island-fg: #ffffff;
+  --island-muted: rgb(255 255 255 / 0.68);
+  --island-faint: rgb(255 255 255 / 0.12);
+  --island-border: color-mix(in oklab, var(--tint-a) 40%, transparent);
+  --island-shadow: 0 10px 34px
+    color-mix(in oklab, var(--tint-a) 35%, transparent);
+  --island-blur: none;
+  --accent: var(--tint-b);
+  --glow-opacity: 0.7;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+.island-surface {
+  background: var(--island-bg);
+  color: var(--island-fg);
+  border: 1px solid var(--island-border);
+  box-shadow: var(--island-shadow);
+  backdrop-filter: var(--island-blur);
+}
+
+.text-muted {
+  color: var(--island-muted);
+}
+
+.bg-faint {
+  background: var(--island-faint);
+}
+
+.text-accent {
+  color: var(--accent);
+}
+
+.bg-accent {
+  background: var(--accent);
+}
+
+/* Ekolayzer çubukları (çalan medya göstergesi). */
+@keyframes cova-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: cova-eq 0.9s ease-in-out infinite;
+}
+
+@keyframes cova-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.pulse {
+  animation: cova-pulse 1.6s ease-in-out infinite;
+}
+
+/* AI limit uyarısı: %95 üstünde kırmızı kenar ışığı yavaşça "nefes alır" (§8.A). */
+@keyframes cova-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.breathe {
+  animation: cova-breathe 2.4s ease-in-out infinite;
+}
+
+:root[data-reduced-motion="true"] .eq-bar,
+:root[data-reduced-motion="true"] .pulse,
+:root[data-reduced-motion="true"] .breathe {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar,
+  .pulse,
+  .breathe {
+    animation: none;
+  }
+}
+
+input[type="range"].cova-range {
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--fill, 0%),
+    var(--island-faint) var(--fill, 0%)
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].cova-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--island-fg);
+}
+
+/* Faz 4: raf bırakma vurgusu. */
+.border-accent {
+  border-color: var(--accent);
+}
+
+.outline-accent {
+  outline-color: var(--accent);
+}

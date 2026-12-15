@@ -1,0 +1,2 @@
+{"type":"assistant","timestamp":"2026-12-15T02:10:00Z","sessionId":"sess-b","requestId":"req-b0","message":{"id":"msg-b0","model":"claude-demo-model","usage":{"input_tokens":50000,"output_tokens":9000}}}
+{"type":"assistant","timestamp":"2026-12-15T14:05:00+03:00","sessionId":"sess-b","requestId":"req-b1","message":{"id":"msg-b1","model":"claude-demo-model-mini","usage":{"input_tokens":300,"output_tokens":700,"cache_creation_input_tokens":100,"cache_read_input_tokens":4000}}}

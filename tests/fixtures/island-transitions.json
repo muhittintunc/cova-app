@@ -1,0 +1,260 @@
+[
+  {
+    "name": "idle + içerik geldi → compact",
+    "start": {
+      "mode": "idle",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "content_appeared"
+    ],
+    "expect": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "compact + içerik bitti → idle",
+    "start": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "content_cleared"
+    ],
+    "expect": {
+      "mode": "idle",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "idle + hover → expanded",
+    "start": {
+      "mode": "idle",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "pointer_settled_inside"
+    ],
+    "expect": {
+      "mode": "expanded",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "içeriksiz expanded + ayrılma → idle",
+    "start": {
+      "mode": "expanded",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "pointer_settled_outside"
+    ],
+    "expect": {
+      "mode": "idle",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "içerikli expanded + ayrılma → compact",
+    "start": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "pointer_settled_inside",
+      "pointer_settled_outside"
+    ],
+    "expect": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "tıklama sabitler, ayrılma kapatmaz",
+    "start": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "click",
+      "pointer_settled_outside"
+    ],
+    "expect": {
+      "mode": "expanded",
+      "hasContent": true,
+      "pinned": true,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "sabitliyken tıklama kapatır",
+    "start": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "click",
+      "click"
+    ],
+    "expect": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "hover ile açıkken tıklama sabitler",
+    "start": {
+      "mode": "idle",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "pointer_settled_inside",
+      "click"
+    ],
+    "expect": {
+      "mode": "expanded",
+      "hasContent": false,
+      "pinned": true,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "dismiss sabitlemeyi kaldırır",
+    "start": {
+      "mode": "expanded",
+      "hasContent": true,
+      "pinned": true,
+      "dragActive": false
+    },
+    "events": [
+      "dismiss"
+    ],
+    "expect": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "sürükleme açar, ayrılma kapatmaz",
+    "start": {
+      "mode": "idle",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "drag_entered",
+      "pointer_settled_outside"
+    ],
+    "expect": {
+      "mode": "expanded",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": true
+    }
+  },
+  {
+    "name": "sürükleme bitince dinlenme durumuna döner",
+    "start": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "drag_entered",
+      "drag_left"
+    ],
+    "expect": {
+      "mode": "compact",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "expanded iken içerik bitse de açık kalır",
+    "start": {
+      "mode": "expanded",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "content_cleared"
+    ],
+    "expect": {
+      "mode": "expanded",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "expanded iken içerik gelse de açık kalır",
+    "start": {
+      "mode": "expanded",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "content_appeared"
+    ],
+    "expect": {
+      "mode": "expanded",
+      "hasContent": true,
+      "pinned": false,
+      "dragActive": false
+    }
+  },
+  {
+    "name": "idle iken ayrılma bir şey değiştirmez",
+    "start": {
+      "mode": "idle",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    },
+    "events": [
+      "pointer_settled_outside"
+    ],
+    "expect": {
+      "mode": "idle",
+      "hasContent": false,
+      "pinned": false,
+      "dragActive": false
+    }
+  }
+]

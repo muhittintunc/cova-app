@@ -1,0 +1,46 @@
+{
+  "name": "cova-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Cova: Windows 11 için dinamik ada (arayüz).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p extensions/cova-claude-bridge/tsconfig.json",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "bindings": "cargo test -p cova-core --lib -- export_bindings",
+    "tauri": "tauri",
+    "build:extension": "node extensions/cova-claude-bridge/build.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "~2.13.0",
+    "i18next": "^27.0.0",
+    "lucide-react": "^1.92.0",
+    "motion": "^15.0.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-i18next": "^18.0.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@tailwindcss/vite": "^4.3.0",
+    "@tauri-apps/cli": "~2.13.1",
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "^10.0.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "^17.0.0",
+    "jsdom": "^31.3.0",
+    "tailwindcss": "^4.3.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.0"
+  }
+}

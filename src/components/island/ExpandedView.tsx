@@ -1,0 +1,103 @@
+import { EyeOff, Pin } from "lucide-react";
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { run } from "../../app/bridge";
+import { commands } from "../../ipc/commands";
+import { AiPanel } from "../../modules/ai/AiPanel";
+import { ClipboardPanel } from "../../modules/clipboard/ClipboardPanel";
+import { FocusPanel } from "../../modules/focus/FocusPanel";
+import { MediaPanel } from "../../modules/media/MediaPanel";
+import { ScratchpadPanel } from "../../modules/notes/ScratchpadPanel";
+import { ShelfPanel } from "../../modules/shelf/ShelfPanel";
+import { SystemPanel } from "../../modules/system/SystemPanel";
+import { useDataStore } from "../../stores/data";
+import { useIslandStore } from "../../stores/island";
+import { type ExpandedTab, useProductivityStore } from "../../stores/productivity";
+import { IconButton } from "../ui/IconButton";
+import { Tabs } from "../ui/Tabs";
+import { PrivacyDots } from "./PrivacyDots";
+
+const TAB_ORDER: readonly ExpandedTab[] = [
+  "media",
+  "ai",
+  "system",
+  "shelf",
+  "focus",
+  "clipboard",
+  "notes",
+];
+
+export function ExpandedView() {
+  const { t } = useTranslation();
+  const tab = useProductivityStore((s) => s.tab);
+  const setTab = useProductivityStore((s) => s.setTab);
+  const dragActive = useIslandStore((s) => s.machine.dragActive);
+  const layout = useIslandStore((s) => s.layout);
+  const pinned = useIslandStore((s) => s.machine.pinned);
+  const send = useIslandStore((s) => s.send);
+  const demo = useDataStore((s) => s.demoData);
+  const scenario = useDataStore((s) => s.scenario);
+  const error = useDataStore((s) => s.error);
+
+  // Üst kenarda sürükleme bekletilince ada rafı gösterir (§7.2, 180 ms eşiği Rust'ta).
+  useEffect(() => {
+    if (dragActive) setTab("shelf");
+  }, [dragActive, setTab]);
+
+  const tabs: readonly { id: ExpandedTab; label: string }[] = TAB_ORDER.map(
+    (id) => ({ id, label: t(`tabs.${id}`) }),
+  );
+
+  return (
+    <div className="flex h-full w-full flex-col px-5 pt-3 pb-3">
+      <div className="flex items-center gap-2">
+        <Tabs dense value={tab} options={tabs} onChange={setTab} />
+        <PrivacyDots dot={layout.privacy} />
+        <div className="ml-auto flex items-center gap-1">
+          <IconButton
+            size="sm"
+            active={pinned}
+            label={t("island.pinned")}
+            onClick={() => send("click")}
+          >
+            <Pin size={14} />
+          </IconButton>
+          <IconButton
+            size="sm"
+            label={t("island.hide")}
+            onClick={() => {
+              send("dismiss");
+              run(commands.hideIsland());
+            }}
+          >
+            <EyeOff size={14} />
+          </IconButton>
+        </div>
+      </div>
+
+      <div className="mt-3 min-h-0 flex-1">
+        {tab === "media" && <MediaPanel />}
+        {tab === "ai" && <AiPanel />}
+        {tab === "system" && <SystemPanel />}
+        {tab === "shelf" && <ShelfPanel />}
+        {tab === "focus" && <FocusPanel />}
+        {tab === "clipboard" && <ClipboardPanel />}
+        {tab === "notes" && <ScratchpadPanel />}
+      </div>
+
+      <div className="text-muted flex items-center gap-2 text-[10px]">
+        {demo && (
+          <span className="bg-faint rounded-full px-2 py-0.5">
+            {t("island.demo")} ·{" "}
+            {t("island.scenario", { name: t(`scenario.${scenario}`) })}
+          </span>
+        )}
+        {error !== null && (
+          <span role="alert" className="truncate text-[#f43f5e]">
+            {t("errors.command", { message: error })}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

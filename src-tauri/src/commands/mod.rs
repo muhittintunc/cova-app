@@ -1,0 +1,9 @@
+//! Arayüzün çağırdığı komutlar. Adlar `src/ipc/commands.ts` ile aynıdır.
+
+pub mod ai;
+pub mod app;
+pub mod bridge;
+pub mod island;
+pub mod media;
+pub mod settings;
+pub mod system;

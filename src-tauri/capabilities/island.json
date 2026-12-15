@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "island",
+  "description": "Ada penceresinin izinleri: yalnızca olay dinleme ve Cova komutları.",
+  "windows": ["island"],
+  "permissions": ["core:event:default", "core:app:default"]
+}
