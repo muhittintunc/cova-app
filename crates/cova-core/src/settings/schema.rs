@@ -458,7 +458,10 @@ mod tests {
         if std::env::var("COVA_UPDATE_FIXTURES").is_ok() {
             std::fs::write(&path, &expected).unwrap();
         }
-        let actual = std::fs::read_to_string(&path).unwrap_or_default();
+        // Windows'ta git CRLF ile çıkarabilir; satır sonları karşılaştırmaya girmez.
+        let actual = std::fs::read_to_string(&path)
+            .unwrap_or_default()
+            .replace("\r\n", "\n");
         assert_eq!(
             actual, expected,
             "tests/fixtures/default-settings.json güncel değil (COVA_UPDATE_FIXTURES=1)"

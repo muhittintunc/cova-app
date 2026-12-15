@@ -48,7 +48,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo test --workspace --no-fail-fast
       # src-tauri'nin kaynak (ikon) derlemesi Linux'ta llvm-rc ister; o crate
       # zaten rust-windows işinde gerçek Windows'ta derleniyor.
       - name: Windows hedefi cargo check
@@ -74,7 +74,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo test --workspace --no-fail-fast
       - name: Release derleme (paketlemesiz)
         run: npx tauri build --no-bundle
       - name: Tarayıcı uzantısını derle

@@ -1,0 +1,6 @@
+# Üretilen dosyalar ve test fikstürleri her platformda LF kalır (CI'daki git diff
+# denetimi ve fikstür testleri bayt bayt karşılaştırır).
+* text=auto
+tests/fixtures/** text eol=lf
+src/ipc/bindings/** text eol=lf
+*.ps1 text eol=crlf

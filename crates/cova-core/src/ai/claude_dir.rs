@@ -158,17 +158,16 @@ mod tests {
     #[test]
     fn env_list_and_projects_folder_are_understood() {
         let c = candidates(Some("/a/.claude/projects"), Some("/e1, /e2"), Some(&home()));
-        let dirs: Vec<_> = c.iter().map(|c| c.dir.display().to_string()).collect();
-        assert_eq!(
-            dirs,
-            [
-                "/a/.claude",
-                "/e1",
-                "/e2",
-                "/u/.claude",
-                "/u/.config/claude"
-            ]
-        );
+        // Yol karşılaştırması bileşen bazında yapılır; Windows'ta `\\` ayırıcısı da geçerli.
+        let dirs: Vec<PathBuf> = c.iter().map(|c| c.dir.clone()).collect();
+        let expected: Vec<PathBuf> = vec![
+            "/a/.claude".into(),
+            "/e1".into(),
+            "/e2".into(),
+            home().join(".claude"),
+            home().join(".config").join("claude"),
+        ];
+        assert_eq!(dirs, expected);
         let (r, _) = resolve(None, Some("/e1,/e2"), Some(&home()), |p| {
             p == Path::new("/e2")
         });
