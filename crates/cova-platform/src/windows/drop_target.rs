@@ -98,10 +98,8 @@ fn read_global(data: &IDataObject, cf: u16, max: usize) -> Option<Vec<u8>> {
 }
 
 fn wide_bytes_to_string(bytes: &[u8]) -> String {
-    let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|c| u16::from_le_bytes([c[0], c[1]]))
-        .collect();
+    let (pairs, _) = bytes.as_chunks::<2>();
+    let units: Vec<u16> = pairs.iter().map(|c| u16::from_le_bytes(*c)).collect();
     from_wide(&units)
 }
 
