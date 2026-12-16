@@ -120,7 +120,8 @@
     "demo": "Demo verisi",
     "scenario": "Senaryo: {{name}}",
     "hide": "Adayı gizle",
-    "pinned": "Sabitlendi"
+    "pinned": "Sabitlendi",
+    "move": "Taşı: sürükle (Alt + sürükle de olur)"
   },
   "errors": {
     "desktopOnly": "Cova arayüzü masaüstü uygulamasının içinde çalışır.",
@@ -305,8 +306,17 @@
       "monitorPrimaryTag": "ana",
       "topMargin": "Üst boşluk",
       "widthScale": "Genişlik ölçeği",
-      "autoHide": "Boştayken gizle",
-      "reducedMotion": "Hareketi azalt"
+      "autoHide": "Boştayken ince ışık çizgisine in",
+      "reducedMotion": "Hareketi azalt",
+      "dockEdge": "Kenar",
+      "dockBottom": "Alt (görev çubuğunun üstü)",
+      "dockTop": "Üst",
+      "position": "Yatay konum",
+      "posLeft": "Sol",
+      "posCenter": "Orta",
+      "posRight": "Sağ",
+      "posCustom": "Özel (%{{pct}})",
+      "positionHint": "Adayı tepesindeki ince tutamaçtan ya da Alt + sürükle ile alt kenar boyunca kaydırabilirsin."
     },
     "appearance": {
       "theme": "Tema",

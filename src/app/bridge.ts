@@ -19,6 +19,9 @@ export async function startBridge(): Promise<Unlisten> {
     subscribe("island://pointer", (p) =>
       useIslandStore.getState().setPointer(p),
     ),
+    subscribe("island://placement", (p) =>
+      useIslandStore.getState().setPlacement(p),
+    ),
     subscribe("island://visibility", (visibility) =>
       data.patch({ visibility }),
     ),
@@ -63,6 +66,13 @@ export async function startBridge(): Promise<Unlisten> {
     })
     .catch(reportError);
   island.setLayout(snapshot.layout);
+  // Yerleşim olayı pencere açılırken arayüzden önce gelmiş olabilir.
+  commands
+    .getPlacement()
+    .then((p) => {
+      useIslandStore.getState().setPlacement(p);
+    })
+    .catch(reportError);
   const stopProductivity = await startProductivity();
 
   return () => {

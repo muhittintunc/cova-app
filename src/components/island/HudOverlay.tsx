@@ -1,6 +1,6 @@
 /**
  * Ses ve parlaklık katmanı (ARCHITECTURE.md §8.E). Rust `system://hud` gönderdiğinde
- * adanın hemen altında 1,5 sn görünür. Hangi değişimlerin katman açacağı (yalnızca
+ * adanın yanında 1,5 sn görünür: alt kenarda adanın üstünde, üst kenarda altında. Hangi değişimlerin katman açacağı (yalnızca
  * Cova'dan / her değişimde / kapalı) Rust'taki `HudGate` tarafından belirlenir;
  * ada genişlemişken panelde zaten kaydırıcı olduğu için katman gösterilmez.
  */
@@ -15,10 +15,11 @@ import { useDataStore } from "../../stores/data";
 export const HUD_MS = 1500;
 
 export function HudOverlay({
-  top,
+  position,
   suppressed,
 }: {
-  top: number;
+  /** Katmanın çerçevedeki konumu: yatay merkez ve `top` ya da `bottom`. */
+  position: { left: number; top?: number; bottom?: number };
   suppressed: boolean;
 }) {
   const { t } = useTranslation();
@@ -39,6 +40,8 @@ export function HudOverlay({
   const shown: HudEvent | null =
     hud !== null && hud.seq !== expired ? hud.event : null;
   const visible = shown !== null && !suppressed;
+  // Katman adanın içinden çıkıyormuş gibi gelir.
+  const from = position.bottom === undefined ? -6 : 6;
   const pct = shown
     ? Math.round(Math.min(1, Math.max(0, shown.level)) * 100)
     : 0;
@@ -55,11 +58,11 @@ export function HudOverlay({
             shown.muted ? `${label}: ${t("hud.muted")}` : `${label}: ${pct}`
           }
           data-testid="hud"
-          className="island-surface pointer-events-none absolute left-1/2 flex items-center gap-2.5 rounded-full px-3.5 py-2"
-          style={{ top, x: "-50%", width: 220 }}
-          initial={{ opacity: 0, y: -6, scale: 0.96 }}
+          className="island-surface pointer-events-none absolute flex items-center gap-2.5 rounded-full px-3.5 py-2"
+          style={{ ...position, x: "-50%", width: 220 }}
+          initial={{ opacity: 0, y: from, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -6, scale: 0.96 }}
+          exit={{ opacity: 0, y: from, scale: 0.96 }}
           transition={FADE}
         >
           {isVolume ? (

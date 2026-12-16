@@ -13,7 +13,7 @@ use crate::model::{HudMode, MockScenario, ModuleId};
 use crate::shortcut::{DEFAULT_SCRATCHPAD_SHORTCUT, normalize_shortcut};
 
 /// Güncel şema sürümü. Değiştirirken `migrate.rs` içine bir göç ekleyin.
-pub const SCHEMA_VERSION: u32 = 6;
+pub const SCHEMA_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -66,6 +66,20 @@ pub enum MonitorPref {
     },
 }
 
+/// Adanın yaslandığı ekran kenarı (şema v7). Varsayılan alt kenar: ada görev
+/// çubuğunun hemen üstünde, çalışma alanının alt sınırına oturur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum DockEdge {
+    #[default]
+    Bottom,
+    Top,
+}
+
+/// Yatay konumun varsayılanı: kenarın ortası.
+pub const DEFAULT_HORIZONTAL_OFFSET: f32 = 0.5;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ModuleConfig {
@@ -95,10 +109,15 @@ pub struct GeneralSettings {
     pub language: Language,
     pub autostart: bool,
     pub monitor: MonitorPref,
+    /// Yalnızca üst kenarda kullanılır; alt kenarda ada çalışma alanına sıfır oturur.
     pub top_margin_px: u16,
     pub width_scale: f32,
     pub auto_hide: bool,
     pub reduced_motion: bool,
+    /// Şema v7: yaslanılan kenar.
+    pub dock_edge: DockEdge,
+    /// Şema v7: kenar boyunca yatay konum; 0 sol, 0,5 orta, 1 sağ.
+    pub horizontal_offset: f32,
 }
 
 impl Default for GeneralSettings {
@@ -111,6 +130,8 @@ impl Default for GeneralSettings {
             width_scale: 1.0,
             auto_hide: false,
             reduced_motion: false,
+            dock_edge: DockEdge::Bottom,
+            horizontal_offset: DEFAULT_HORIZONTAL_OFFSET,
         }
     }
 }
@@ -400,6 +421,8 @@ impl Settings {
         let g = &mut self.general;
         g.top_margin_px = g.top_margin_px.min(40);
         g.width_scale = finite_or(g.width_scale, 1.0).clamp(0.8, 1.4);
+        g.horizontal_offset =
+            finite_or(g.horizontal_offset, DEFAULT_HORIZONTAL_OFFSET).clamp(0.0, 1.0);
 
         let ai = &mut self.ai;
         ai.warn_pct = finite_or(ai.warn_pct, d.ai.warn_pct).clamp(1.0, 99.0);
@@ -515,6 +538,7 @@ mod tests {
         let mut s = Settings::default();
         s.general.width_scale = f32::NAN;
         s.general.top_margin_px = 500;
+        s.general.horizontal_offset = 7.0;
         s.ai.warn_pct = 90.0;
         s.ai.critical_pct = 50.0;
         s.ai.claude_dir_override = Some("   ".into());
@@ -548,6 +572,7 @@ mod tests {
         assert_eq!(s.scratchpad.shortcut, DEFAULT_SCRATCHPAD_SHORTCUT);
         assert_eq!(s.general.width_scale, 1.0);
         assert_eq!(s.general.top_margin_px, 40);
+        assert_eq!(s.general.horizontal_offset, 1.0);
         assert_eq!(s.ai.critical_pct, 90.0);
         assert_eq!(s.ai.claude_dir_override, None);
         assert_eq!(s.shelf.dwell_ms, MAX_SHELF_DWELL_MS);

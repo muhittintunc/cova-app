@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "general": {
     "language": "tr",
     "autostart": false,
@@ -9,7 +9,9 @@
     "topMarginPx": 8,
     "widthScale": 1.0,
     "autoHide": false,
-    "reducedMotion": false
+    "reducedMotion": false,
+    "dockEdge": "bottom",
+    "horizontalOffset": 0.5
   },
   "appearance": {
     "theme": "obsidian_dark"

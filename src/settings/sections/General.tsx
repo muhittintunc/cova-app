@@ -1,6 +1,7 @@
-/** Genel: dil, otomatik başlatma, monitör, konum, hareket. */
+/** Genel: dil, otomatik başlatma, monitör, kenar ve yatay konum, hareket. */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { DockEdge } from "../../ipc/bindings/DockEdge";
 import type { Language } from "../../ipc/bindings/Language";
 import type { MonitorPref } from "../../ipc/bindings/MonitorPref";
 import { commands, type MonitorInfo } from "../../ipc/commands";
@@ -24,6 +25,18 @@ function parseMonitor(v: string): MonitorPref {
     return { type: "specific", name: v.slice("specific:".length) };
   }
   return v === "under_cursor" ? { type: "under_cursor" } : { type: "primary" };
+}
+
+/** Sol / orta / sağ ön ayarları; aradaki değerler "özel" görünür. */
+const POSITIONS = [
+  { value: "0", offset: 0, key: "posLeft" },
+  { value: "0.5", offset: 0.5, key: "posCenter" },
+  { value: "1", offset: 1, key: "posRight" },
+] as const;
+
+export function positionValue(offset: number): string {
+  const hit = POSITIONS.find((p) => Math.abs(p.offset - offset) < 0.005);
+  return hit ? hit.value : "custom";
 }
 
 export function GeneralSection() {
@@ -113,6 +126,47 @@ export function GeneralSection() {
             onChange={(v) => void save({ general: { monitor: parseMonitor(v) } })}
           />
         </Row>
+        <Row label={t("studio.general.dockEdge")}>
+          <Select<DockEdge>
+            label={t("studio.general.dockEdge")}
+            value={g.dockEdge}
+            options={[
+              { value: "bottom", label: t("studio.general.dockBottom") },
+              { value: "top", label: t("studio.general.dockTop") },
+            ]}
+            onChange={(dockEdge) => void save({ general: { dockEdge } })}
+          />
+        </Row>
+        <Row
+          label={t("studio.general.position")}
+          hint={t("studio.general.positionHint")}
+        >
+          <Select
+            label={t("studio.general.position")}
+            value={positionValue(g.horizontalOffset)}
+            options={[
+              ...POSITIONS.map((p) => ({
+                value: p.value,
+                label: t(`studio.general.${p.key}`),
+              })),
+              ...(positionValue(g.horizontalOffset) === "custom"
+                ? [
+                    {
+                      value: "custom",
+                      label: t("studio.general.posCustom", {
+                        pct: Math.round(g.horizontalOffset * 100),
+                      }),
+                    },
+                  ]
+                : []),
+            ]}
+            onChange={(v) => {
+              const p = POSITIONS.find((x) => x.value === v);
+              if (p) void save({ general: { horizontalOffset: p.offset } });
+            }}
+          />
+        </Row>
+        {g.dockEdge === "top" && (
         <Row label={t("studio.general.topMargin")}>
           <Slider
             label={t("studio.general.topMargin")}
@@ -124,6 +178,7 @@ export function GeneralSection() {
             onCommit={(topMarginPx) => void save({ general: { topMarginPx } })}
           />
         </Row>
+        )}
         <Row label={t("studio.general.widthScale")}>
           <Slider
             label={t("studio.general.widthScale")}

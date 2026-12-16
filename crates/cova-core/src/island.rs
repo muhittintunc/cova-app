@@ -168,9 +168,9 @@ pub struct PointerDecision {
 #[derive(Debug, Clone)]
 pub struct PointerTracker {
     region: Option<LogicalRect>,
-    /// Bırakma bölgesi: pencerenin üst kısmı (mantıksal piksel yüksekliği).
-    drop_zone_height: f64,
-    window_width: f64,
+    /// Sürükle-bırak bekleme bölgesi (pencereye göre mantıksal px). Üst kenarda
+    /// pencerenin üst şeridi, alt kenarda mağara ağzının çevresi (`dock::drop_zone`).
+    drop_zone: LogicalRect,
     near_margin: f64,
     dwell_ms: u32,
     drag_zone_entered_at: Option<u64>,
@@ -181,11 +181,10 @@ pub struct PointerTracker {
 }
 
 impl PointerTracker {
-    pub fn new(window_width: f64, drop_zone_height: f64, dwell_ms: u32) -> Self {
+    pub fn new(drop_zone: LogicalRect, dwell_ms: u32) -> Self {
         Self {
             region: None,
-            drop_zone_height,
-            window_width,
+            drop_zone,
             near_margin: 80.0,
             dwell_ms: dwell_ms.clamp(MIN_SHELF_DWELL_MS, MAX_SHELF_DWELL_MS),
             drag_zone_entered_at: None,
@@ -209,10 +208,15 @@ impl PointerTracker {
         self.dwell_ms = dwell_ms.clamp(MIN_SHELF_DWELL_MS, MAX_SHELF_DWELL_MS);
     }
 
-    pub fn set_window_width(&mut self, width: f64) {
-        if width.is_finite() && width > 0.0 {
-            self.window_width = width;
+    /// Ada taşındığında veya kenar değiştiğinde bırakma bölgesini günceller.
+    pub fn set_drop_zone(&mut self, zone: LogicalRect) {
+        if zone.is_finite_and_positive() {
+            self.drop_zone = zone;
         }
+    }
+
+    pub fn drop_zone(&self) -> LogicalRect {
+        self.drop_zone
     }
 
     pub fn state(&self) -> PointerState {
@@ -236,8 +240,7 @@ impl PointerTracker {
         }
         self.was_down = s.primary_down;
 
-        let in_drop_zone =
-            s.y >= 0.0 && s.y <= self.drop_zone_height && s.x >= 0.0 && s.x <= self.window_width;
+        let in_drop_zone = self.drop_zone.contains(s.x, s.y);
         let dragging_from_outside = s.primary_down && !self.press_started_inside;
 
         let drag_hover = if dragging_from_outside && in_drop_zone {
@@ -293,7 +296,10 @@ mod tests {
     }
 
     fn tracker() -> PointerTracker {
-        let mut t = PointerTracker::new(760.0, 60.0, DEFAULT_SHELF_DWELL_MS);
+        let mut t = PointerTracker::new(
+            LogicalRect::new(0.0, 0.0, 760.0, 60.0),
+            DEFAULT_SHELF_DWELL_MS,
+        );
         t.set_region(LogicalRect::new(260.0, 8.0, 240.0, 36.0));
         t
     }
@@ -362,13 +368,43 @@ mod tests {
 
     #[test]
     fn dwell_is_clamped() {
-        let mut t = PointerTracker::new(760.0, 60.0, 5);
+        let mut t = PointerTracker::new(LogicalRect::new(0.0, 0.0, 760.0, 60.0), 5);
         t.step(sample(0, 50.0, 300.0, true));
         t.step(sample(1, 50.0, 30.0, true));
         let d = t.step(sample(60, 50.0, 30.0, true));
         assert!(!d.state.drag_hover, "en az 120 ms beklenmeli");
         let d = t.step(sample(121, 50.0, 30.0, true));
         assert!(d.state.drag_hover);
+    }
+
+    #[test]
+    fn bottom_drop_zone_at_the_cave_mouth() {
+        // Alt kenar: pencere 420 px, ada altta; bölge mağara ağzının çevresinde.
+        let zone = crate::dock::drop_zone(crate::settings::DockEdge::Bottom, 380.0, 760.0, 420.0);
+        let mut t = PointerTracker::new(zone, DEFAULT_SHELF_DWELL_MS);
+        t.set_region(LogicalRect::new(326.0, 396.0, 108.0, 24.0));
+        t.step(sample(0, 380.0, 100.0, true)); // sürükleme yukarıda başladı
+        // Pencerenin üst şeridi artık bırakma bölgesi değil.
+        let d = t.step(sample(10, 380.0, 20.0, true));
+        let d2 = t.step(sample(400, 380.0, 20.0, true));
+        assert!(!d.state.drag_hover && !d2.state.drag_hover);
+        // Mağara ağzına inip 180 ms bekleyince açılır.
+        t.step(sample(500, 380.0, 380.0, true));
+        let d = t.step(sample(680, 382.0, 381.0, true));
+        assert!(d.state.drag_hover);
+        // Ağzın çok yanında (bölge dışında) açılmaz.
+        let mut t = PointerTracker::new(zone, DEFAULT_SHELF_DWELL_MS);
+        t.step(sample(0, 20.0, 100.0, true));
+        t.step(sample(10, 20.0, 400.0, true));
+        let d = t.step(sample(400, 20.0, 400.0, true));
+        assert!(!d.state.drag_hover);
+    }
+
+    #[test]
+    fn invalid_drop_zone_is_ignored() {
+        let mut t = tracker();
+        t.set_drop_zone(LogicalRect::new(0.0, 0.0, 0.0, 10.0));
+        assert_eq!(t.drop_zone(), LogicalRect::new(0.0, 0.0, 760.0, 60.0));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import type { FocusState } from "../../ipc/bindings/FocusState";
-import type { Shape } from "../../lib/motion";
-import { TOP_OFFSET } from "../../lib/motion";
+import type { Anchor, Corners, Shape } from "../../lib/motion";
+import { anchoredStyle, cornersFor } from "../../lib/motion";
 import { focusProgress } from "../../stores/productivity";
 
 /** Çizgi kalınlığı ve adanın dışında bırakılan pay (px). */
@@ -8,22 +8,38 @@ const STROKE = 2;
 const GAP = 3;
 
 /**
- * Yuvarlak köşeli dikdörtgenin üst ortasından başlayıp saat yönünde dönen yolu.
- * İlerleme çizgisi böylece adanın tepesinden başlar.
+ * Eliptik köşeli dikdörtgen (mağara kemeri) için aynı yol: üst ortadan başlar,
+ * saat yönünde döner. Köşe yarıçapları kenarlara sığacak biçimde kırpılır.
  */
-export function roundedRectPath(w: number, h: number, r: number): string {
-  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+export function cavePath(w: number, h: number, c: Corners): string {
+  const fit = (r: { rx: number; ry: number }) => ({
+    rx: Math.max(0, Math.min(r.rx, w / 2)),
+    ry: Math.max(0, Math.min(r.ry, h)),
+  });
+  const tl = fit(c.tl);
+  const tr = fit(c.tr);
+  const br = fit(c.br);
+  const bl = fit(c.bl);
+  // Bir kenardaki iki köşenin dikey yarıçapları toplamı yüksekliği aşmamalı.
+  const kLeft = Math.min(1, h / Math.max(1e-6, tl.ry + bl.ry));
+  const kRight = Math.min(1, h / Math.max(1e-6, tr.ry + br.ry));
+  tl.ry *= kLeft;
+  bl.ry *= kLeft;
+  tr.ry *= kRight;
+  br.ry *= kRight;
   const cx = w / 2;
+  const a = (r: { rx: number; ry: number }, x: number, y: number) =>
+    `A ${String(r.rx)} ${String(r.ry)} 0 0 1 ${String(x)} ${String(y)}`;
   return [
-    `M ${cx} 0`,
-    `H ${w - rr}`,
-    `A ${rr} ${rr} 0 0 1 ${w} ${rr}`,
-    `V ${h - rr}`,
-    `A ${rr} ${rr} 0 0 1 ${w - rr} ${h}`,
-    `H ${rr}`,
-    `A ${rr} ${rr} 0 0 1 0 ${h - rr}`,
-    `V ${rr}`,
-    `A ${rr} ${rr} 0 0 1 ${rr} 0`,
+    `M ${String(cx)} 0`,
+    `H ${String(w - tr.rx)}`,
+    a(tr, w, tr.ry),
+    `V ${String(h - br.ry)}`,
+    a(br, w - br.rx, h),
+    `H ${String(bl.rx)}`,
+    a(bl, 0, h - bl.ry),
+    `V ${String(tl.ry)}`,
+    a(tl, tl.rx, 0),
     "Z",
   ].join(" ");
 }
@@ -34,15 +50,18 @@ export function roundedRectPath(w: number, h: number, r: number): string {
  */
 export function ProgressBorder({
   shape,
+  anchor,
   focus,
 }: {
   shape: Shape;
+  anchor: Anchor;
   focus: FocusState;
 }) {
   if (focus.phase === "idle") return null;
   const progress = focusProgress(focus);
   const w = shape.width + GAP * 2;
   const h = shape.height + GAP * 2;
+  const path = cavePath(w, h, cornersFor(shape, anchor.edge, GAP));
   const color = focus.paused
     ? "var(--island-muted)"
     : focus.phase === "break"
@@ -54,23 +73,23 @@ export function ProgressBorder({
       data-testid="progress-border"
       data-phase={focus.phase}
       data-progress={progress.toFixed(3)}
-      className="pointer-events-none absolute left-1/2 overflow-visible"
+      className="pointer-events-none absolute overflow-visible"
       width={w}
       height={h}
       style={{
-        top: TOP_OFFSET - GAP,
+        ...anchoredStyle(anchor, GAP),
         transform: "translateX(-50%)",
         transition: "width 320ms ease, height 320ms ease",
       }}
     >
       <path
-        d={roundedRectPath(w, h, shape.radius + GAP)}
+        d={path}
         fill="none"
         stroke="var(--island-faint)"
         strokeWidth={STROKE}
       />
       <path
-        d={roundedRectPath(w, h, shape.radius + GAP)}
+        d={path}
         fill="none"
         stroke={color}
         strokeWidth={STROKE}

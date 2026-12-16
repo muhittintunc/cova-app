@@ -11,7 +11,7 @@ use crate::CoreError;
 type Migration = fn(&mut Map<String, Value>);
 
 /// `MIGRATIONS[i]`, sürüm `i + 1`'den `i + 2`'ye geçirir.
-const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6];
+const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7];
 
 /// v1 → v2 (15 Aralık 2026 onayı):
 /// - `shelf.dwellMs` eklendi (180 ms sürükleme bekleme eşiği),
@@ -80,6 +80,20 @@ fn v5_to_v6(root: &mut Map<String, Value>) {
     }
 }
 
+/// v6 → v7 (16 Aralık 2026 tasarım güncellemesi): `general.dockEdge` ve
+/// `general.horizontalOffset` eklendi. Yeni tasarımın kendisi alt kenar olduğu için
+/// var olan kurulumlar da alt kenara, ortaya taşınır; eski üst yerleşim Ayarlar >
+/// Genel'den tek seçimle geri alınabilir. `topMarginPx` korunur (üst kenarda geçerli).
+fn v6_to_v7(root: &mut Map<String, Value>) {
+    let general = root
+        .entry("general")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(g) = general {
+        g.entry("dockEdge").or_insert(json!("bottom"));
+        g.entry("horizontalOffset").or_insert(json!(0.5));
+    }
+}
+
 /// v4 → v5 (Faz 4): `focus`, `clipboard` ve `scratchpad` bölümleri eklendi.
 /// Pano varsayılan olarak açık, şifre yöneticileri kara listede; Hızlı Not
 /// kısayolu `Alt+Shift+N`.
@@ -138,7 +152,7 @@ pub fn migrate(mut value: Value) -> Result<(Value, bool), CoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::Settings;
+    use crate::settings::{DockEdge, Settings};
 
     #[test]
     fn every_version_step_has_a_migration() {
@@ -230,6 +244,33 @@ mod tests {
         assert_eq!(s.license.key_hint, None);
         assert!(s.updates.auto_check);
         assert!(!Settings::default().onboarding.completed, "yeni kurulum");
+    }
+
+    #[test]
+    fn v6_file_docks_to_bottom_center() {
+        let (v7, migrated) = migrate(json!({
+            "schemaVersion": 6,
+            "general": { "topMarginPx": 14, "widthScale": 1.2 }
+        }))
+        .unwrap();
+        assert!(migrated);
+        assert_eq!(v7["schemaVersion"], 7);
+        let s: Settings = serde_json::from_value(v7).unwrap();
+        assert_eq!(s.general.dock_edge, DockEdge::Bottom);
+        assert!((s.general.horizontal_offset - 0.5).abs() < f32::EPSILON);
+        assert_eq!(s.general.top_margin_px, 14, "var olan değer korunur");
+        assert!((s.general.width_scale - 1.2).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn v6_file_keeps_existing_dock_fields() {
+        let (v7, _) = migrate(json!({
+            "schemaVersion": 6,
+            "general": { "dockEdge": "top", "horizontalOffset": 0.1 }
+        }))
+        .unwrap();
+        assert_eq!(v7["general"]["dockEdge"], "top");
+        assert_eq!(v7["general"]["horizontalOffset"], 0.1);
     }
 
     #[test]

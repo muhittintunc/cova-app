@@ -1,28 +1,66 @@
 /**
- * Hareket sabitleri (ARCHITECTURE.md §9.2). Boyutlar mantıksal pikseldir ve
- * `src-tauri/src/window.rs` içindeki pencere boyutuyla uyumludur.
+ * Hareket ve geometri sabitleri (ARCHITECTURE.md §9.2, §25). Boyutlar mantıksal
+ * pikseldir ve `src-tauri/src/window.rs` ile `cova-core/src/dock.rs` ile uyumludur.
+ *
+ * 16 Aralık 2026 tasarım güncellemesi: ada varsayılan olarak ekranın altında,
+ * görev çubuğunun hemen üstünde duran küçük bir "mağara girişi"dir. Üst köşeleri
+ * yüksek yarıçaplı bir kemer, tabana oturan alt köşeleri neredeyse düzdür; açılırken
+ * tabandan yukarı doğru büyür. Üst kenar seçilirse geometri aynalanır.
  */
 import type { Transition } from "motion/react";
+import type { DockEdge } from "../ipc/bindings/DockEdge";
 import type { IslandMode } from "../ipc/bindings/IslandMode";
+import type { IslandPlacement } from "../ipc/bindings/IslandPlacement";
 
 export const WINDOW_WIDTH = 760;
-/** Kapsülün pencerenin üst kenarına uzaklığı (gölge payı). */
+export const WINDOW_HEIGHT = 420;
+/** Üst kenarda kapsülün pencerenin üst kenarına uzaklığı (gölge payı). */
 export const TOP_OFFSET = 8;
+/** Alt kenarda ada pencerenin (yani çalışma alanının) altına sıfır oturur. */
+export const BOTTOM_OFFSET = 0;
+/** Ada, kenara yakın konumlarda bile pencerenin içinde bu kadar pay bırakır. */
+export const SIDE_PAD = 4;
+/** Otomatik gizlemede ince ışık çizgisinin imleçle yakalanabilen yüksekliği. */
+export const LINE_HIT_HEIGHT = 12;
+
+/** Bir köşenin eliptik yarıçapı. */
+export interface Corner {
+  rx: number;
+  ry: number;
+}
 
 export interface Shape {
   width: number;
   height: number;
-  radius: number;
+  /** Tabana bakmayan iki köşenin kemeri. */
+  arch: Corner;
+  /** Tabana oturan iki köşenin küçük yarıçapı. */
+  base: number;
 }
 
 export const SHAPES: Record<IslandMode, Shape> = {
-  idle: { width: 176, height: 32, radius: 16 },
-  compact: { width: 300, height: 38, radius: 19 },
-  expanded: { width: 560, height: 268, radius: 30 },
+  // Bekleme: ~108×24 px'lik minik mağara girişi; yarım elips bir kubbe.
+  idle: { width: 108, height: 24, arch: { rx: 54, ry: 24 }, base: 3 },
+  // Compact: yatayda biraz genişler, en fazla 2 kısa bilgi taşır.
+  compact: { width: 256, height: 30, arch: { rx: 44, ry: 28 }, base: 4 },
+  expanded: { width: 560, height: 268, arch: { rx: 40, ry: 40 }, base: 6 },
 };
 
 /** Bildirim kapsülü compact'tan biraz geniştir. */
-export const NOTIFICATION_SHAPE: Shape = { width: 340, height: 44, radius: 22 };
+export const NOTIFICATION_SHAPE: Shape = {
+  width: 320,
+  height: 40,
+  arch: { rx: 46, ry: 34 },
+  base: 4,
+};
+
+/** Otomatik gizleme: boştayken ada ince bir ışık çizgisine iner. */
+export const LINE_SHAPE: Shape = {
+  width: 64,
+  height: 4,
+  arch: { rx: 2, ry: 2 },
+  base: 2,
+};
 
 /** Büyürken biraz esnek, küçülürken daha sıkı yay. */
 export const SPRING_GROW: Transition = {
@@ -57,19 +95,136 @@ export function windowWidthFor(scale: number): number {
   return WINDOW_WIDTH * Math.max(1, clampScale(scale));
 }
 
-/** Ölçeklenmiş adanın pencere içindeki dikdörtgeni (tıklama bölgesi). */
-export function hitRegion(shape: Shape, scale: number) {
+export function windowHeightFor(scale: number): number {
+  return WINDOW_HEIGHT * Math.max(1, clampScale(scale));
+}
+
+/** Rust yerleşimi henüz bildirmediyse: alt kenar, ortada. */
+export const DEFAULT_PLACEMENT: IslandPlacement = {
+  edge: "bottom",
+  anchorX: WINDOW_WIDTH / 2,
+  dragging: false,
+};
+
+/**
+ * Ölçeklenmemiş "çerçeve" koordinatları. Arayüz bu boyutta bir çerçeve çizer ve
+ * onu `scale(s)` ile (sol üstten) büyütür; böylece kenar ve ağız konumu ölçekten
+ * bağımsız hesaplanır.
+ */
+export function frameSize(scale: number) {
   const s = clampScale(scale);
-  const width = shape.width * s;
+  return { width: windowWidthFor(s) / s, height: windowHeightFor(s) / s };
+}
+
+/**
+ * Adanın çerçevedeki yatay merkezi. Rust'ın bildirdiği ağız konumu (`anchorX`,
+ * pencere px) çerçeveye çevrilir ve adanın o anki genişliği pencereden taşmayacak
+ * biçimde kırpılır: sol/sağ kenara taşınmış ada açılınca içeri doğru kayar.
+ */
+export function islandCenterX(
+  shape: Shape,
+  placement: IslandPlacement,
+  scale: number,
+): number {
+  const s = clampScale(scale);
+  const { width } = frameSize(s);
+  const anchor = Number.isFinite(placement.anchorX)
+    ? placement.anchorX / s
+    : width / 2;
+  const lo = shape.width / 2 + SIDE_PAD;
+  const hi = width - shape.width / 2 - SIDE_PAD;
+  if (hi < lo) return width / 2;
+  return Math.min(hi, Math.max(lo, anchor));
+}
+
+/** Adanın çerçevedeki dikdörtgeni (ölçeklenmemiş). */
+export function islandBox(
+  shape: Shape,
+  placement: IslandPlacement,
+  scale: number,
+) {
+  const { height: frameH } = frameSize(scale);
+  const cx = islandCenterX(shape, placement, scale);
+  const y =
+    placement.edge === "bottom"
+      ? frameH - shape.height - BOTTOM_OFFSET
+      : TOP_OFFSET;
+  return { x: cx - shape.width / 2, y, width: shape.width, height: shape.height };
+}
+
+/**
+ * Adanın pencere içindeki dikdörtgeni (tıklama bölgesi, ölçekli). İnce ışık
+ * çizgisi imleçle yakalanabilsin diye kenara doğru büyütülür.
+ */
+export function hitRegion(
+  shape: Shape,
+  scale: number,
+  placement: IslandPlacement = DEFAULT_PLACEMENT,
+) {
+  const s = clampScale(scale);
+  const box = islandBox(shape, placement, s);
+  let { y, height } = box;
+  if (height < LINE_HIT_HEIGHT) {
+    const grow = LINE_HIT_HEIGHT - height;
+    height = LINE_HIT_HEIGHT;
+    if (placement.edge === "top") y = Math.max(0, y - grow / 2);
+    else y -= grow;
+  }
   return {
-    x: (windowWidthFor(s) - width) / 2,
-    y: TOP_OFFSET * s,
-    width,
-    height: shape.height * s,
+    x: box.x * s,
+    y: y * s,
+    width: box.width * s,
+    height: height * s,
   };
 }
 
-export function shapeFor(mode: IslandMode, notification: boolean): Shape {
+export interface Corners {
+  tl: Corner;
+  tr: Corner;
+  br: Corner;
+  bl: Corner;
+}
+
+/** Kenara göre dört köşe: kemer tabanın karşısındadır. `grow` dış çizgiler içindir. */
+export function cornersFor(shape: Shape, edge: DockEdge, grow = 0): Corners {
+  const rx = Math.min(shape.arch.rx + grow, shape.width / 2 + grow);
+  const ry = Math.min(shape.arch.ry + grow, shape.height + grow);
+  const arch = { rx, ry };
+  const b = shape.base + grow;
+  const base = { rx: b, ry: b };
+  return edge === "bottom"
+    ? { tl: arch, tr: arch, br: base, bl: base }
+    : { tl: base, tr: base, br: arch, bl: arch };
+}
+
+/** CSS `border-radius` (eliptik köşeler: yatay / dikey). */
+export function borderRadiusCss(c: Corners): string {
+  const px = (v: number) => `${String(Math.round(v * 100) / 100)}px`;
+  return `${px(c.tl.rx)} ${px(c.tr.rx)} ${px(c.br.rx)} ${px(c.bl.rx)} / ${px(c.tl.ry)} ${px(c.tr.ry)} ${px(c.br.ry)} ${px(c.bl.ry)}`;
+}
+
+export function shapeFor(
+  mode: IslandMode,
+  notification: boolean,
+  autoHide = false,
+): Shape {
   if (notification && mode !== "expanded") return NOTIFICATION_SHAPE;
+  if (mode === "idle" && autoHide) return LINE_SHAPE;
   return SHAPES[mode];
+}
+
+/** Adanın çerçevedeki ağız noktası: yatay merkez ve yaslandığı kenar. */
+export interface Anchor {
+  cx: number;
+  edge: DockEdge;
+}
+
+/**
+ * Adayla aynı merkeze ve kenara oturan bir katmanın konum stili. `outset`, katmanın
+ * adanın tabanından dışarı taşma payıdır (kenar ışığı, ilerleme çizgisi).
+ */
+export function anchoredStyle(anchor: Anchor, outset = 0) {
+  return anchor.edge === "bottom"
+    ? { left: anchor.cx, bottom: BOTTOM_OFFSET - outset }
+    : { left: anchor.cx, top: TOP_OFFSET - outset };
 }

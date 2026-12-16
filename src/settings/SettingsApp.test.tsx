@@ -131,6 +131,45 @@ describe("Ayarlar Stüdyosu", () => {
   });
 });
 
+describe("Genel: kenar ve yatay konum", () => {
+  it("Sol/Orta/Sağ ve kenar seçimi kaydedilir; üst boşluk yalnızca üstte görünür", async () => {
+    fake.reply("settings_update", settingsFixture);
+    await mount();
+    expect(screen.queryByLabelText("Üst boşluk")).toBeNull();
+    const pos = screen.getByLabelText<HTMLSelectElement>("Yatay konum");
+    expect(pos.value).toBe("0.5");
+    fireEvent.change(pos, { target: { value: "1" } });
+    await waitFor(() => {
+      expect(fake.called("settings_update").at(-1)?.args).toEqual({
+        patch: { general: { horizontalOffset: 1 } },
+      });
+    });
+    fireEvent.change(screen.getByLabelText("Kenar"), { target: { value: "top" } });
+    await waitFor(() => {
+      expect(fake.called("settings_update").at(-1)?.args).toEqual({
+        patch: { general: { dockEdge: "top" } },
+      });
+    });
+  });
+
+  it("sürüklenmiş ara konum özel olarak görünür", async () => {
+    fake.reply("settings_get", {
+      ...settingsFixture,
+      general: { ...settingsFixture.general, horizontalOffset: 0.27, dockEdge: "top" },
+    });
+    await mount();
+    const pos = screen.getByLabelText<HTMLSelectElement>("Yatay konum");
+    expect(pos.value).toBe("custom");
+    expect(screen.getByText("Özel (%27)")).toBeTruthy();
+    expect(screen.getByLabelText("Üst boşluk")).toBeTruthy();
+  });
+
+  it("menüde Cova logosu görünür", async () => {
+    await mount();
+    expect(screen.getAllByTestId("cova-logo").length).toBeGreaterThan(0);
+  });
+});
+
 describe("Lisans", () => {
   it("geliştirici kilidi onay ister; vazgeçilirse komut gitmez", async () => {
     confirmDialog.ask = () => false;

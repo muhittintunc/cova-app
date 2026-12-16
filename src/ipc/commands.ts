@@ -6,6 +6,7 @@ import type { ClipboardView } from "./bindings/ClipboardView";
 import type { FocusCommand } from "./bindings/FocusCommand";
 import type { FocusState } from "./bindings/FocusState";
 import type { IslandSnapshot } from "./bindings/IslandSnapshot";
+import type { IslandPlacement } from "./bindings/IslandPlacement";
 import type { LicenseView } from "./bindings/LicenseView";
 import type { LogicalRect } from "./bindings/LogicalRect";
 import type { MediaCommand } from "./bindings/MediaCommand";
@@ -59,6 +60,11 @@ export const commands = {
   setHitRegion: (rect: LogicalRect) =>
     call<null>("island_set_hit_region", { rect }),
   hideIsland: () => call<null>("island_hide"),
+  getPlacement: () => call<IslandPlacement>("island_get_placement"),
+  /** Yatay sürükleme: imleci Rust okur; arayüz yalnızca başlatır ve bitirir. */
+  dragStart: () => call<null>("island_drag_start"),
+  dragMove: () => call<null>("island_drag_move"),
+  dragEnd: () => call<null>("island_drag_end"),
   media: (cmd: MediaCommand) => call<null>("media_control", { cmd }),
   setVolume: (level: number) => call<null>("audio_set_volume", { level }),
   adjustVolume: (delta: number) => call<null>("audio_adjust_volume", { delta }),

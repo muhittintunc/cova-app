@@ -21,6 +21,8 @@ pub struct AppState {
     pub store: SettingsStore,
     pub saver: SettingsSaver,
     pub pointer: Arc<Mutex<PointerTracker>>,
+    /// Adanın kenar yerleşimi ve süren yatay sürükleme.
+    pub dock: Mutex<crate::window::DockState>,
     pub island_visible: AtomicBool,
     pub shutting_down: Arc<AtomicBool>,
     pub productivity: Arc<Productivity>,

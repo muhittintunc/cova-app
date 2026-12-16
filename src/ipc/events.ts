@@ -9,6 +9,7 @@ import type { CompactLayout } from "./bindings/CompactLayout";
 import type { FocusFinished } from "./bindings/FocusFinished";
 import type { FocusState } from "./bindings/FocusState";
 import type { HudEvent } from "./bindings/HudEvent";
+import type { IslandPlacement } from "./bindings/IslandPlacement";
 import type { LicenseView } from "./bindings/LicenseView";
 import type { MediaSnapshot } from "./bindings/MediaSnapshot";
 import type { MicState } from "./bindings/MicState";
@@ -29,6 +30,8 @@ export interface EventMap {
   "island://layout": CompactLayout;
   "island://pointer": PointerState;
   "island://visibility": VisibilityState;
+  /** Alt/üst kenar, ağzın yatay konumu ve sürükleme durumu (`window.rs::place_at`). */
+  "island://placement": IslandPlacement;
   "media://snapshot": MediaSnapshot | null;
   "ai://state": AiState;
   "ai://alert": AiAlert;

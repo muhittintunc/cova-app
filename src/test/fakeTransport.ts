@@ -137,6 +137,7 @@ export class FakeTransport implements Transport {
     this.calls.push({ cmd, args });
     const replies: Record<string, unknown> = {
       island_get_snapshot: snapshotFixture,
+      island_get_placement: { edge: "bottom", anchorX: 380, dragging: false },
       settings_get: settingsFixture,
       app_info: appInfo,
       bridge_status: bridgeFixture,

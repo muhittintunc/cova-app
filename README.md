@@ -1,13 +1,15 @@
 # Cova
 
-Windows 11 için ekranın üstünde duran bir "dinamik ada". Medya, sistem durumu,
-Claude kullanım limitleri ve üretkenlik araçlarını (Drop Shelf, Pomodoro, akıllı
-pano, hızlı not) tek bir küçük, canlı kapsülde toplar.
+Windows 11 için ekranın altında, görev çubuğunun hemen üstünde oturan minik bir
+"mağara" (cova: koy, küçük mağara girintisi). Medya, sistem durumu, Claude kullanım
+limitleri ve üretkenlik araçlarını (Drop Shelf, Pomodoro, akıllı pano, hızlı not)
+tek bir küçük, canlı yüzeyde toplar. Üzerine gelince tabandan yukarı doğru açılır;
+alt kenar boyunca sola ve sağa kaydırılabilir.
 
 Tauri v2 (Rust) + React 19 + TypeScript + Tailwind v4 + Framer Motion ile yazılmıştır.
 Tasarım kararlarının tamamı [`ARCHITECTURE.md`](ARCHITECTURE.md) içindedir.
 
-> **Durum:** Faz 5 (v0.1.0). Kod Linux'ta mock platformla ve Windows CI'da
+> **Durum:** Faz 5 + alt kenar mağara tasarımı (v0.1.0). Kod Linux'ta mock platformla ve Windows CI'da
 > derlenip test edilmiştir. Gerçek bir Windows masaüstünde elle denenmemiştir;
 > kontrol listeleri `docs/` altındadır.
 
@@ -80,12 +82,25 @@ Ayarlar Stüdyosu tepsideki Cova simgesinden (**Ayarlar…**) açılır. Bölüm
 Genel, Görünüm, Modüller, AI ve köprü, Raf, Sistem, Tam ekran, Odak, Pano, Hızlı
 not, Lisans, Hakkında. Her değişiklik anında kaydedilir.
 
+### Konum
+
+Cova varsayılan olarak ana monitörün alt kenarında, görev çubuğunun üstünde ve
+ortada durur. Taşımak için kemerin tepesindeki ince tutamaçtan tut (ya da
+**Alt** basılıyken adanın herhangi bir yerinden) ve sola/sağa sürükle. Sol kenar,
+orta ve sağ kenarda hafifçe mıknatıslanır; aradaki her noktaya da bırakılabilir.
+Bırakılan konum kaydedilir ve bir sonraki açılışta aynı yerde başlar.
+
+**Ayarlar > Genel**'den kenar (Alt / Üst) ve Sol / Orta / Sağ seçilebilir. Üst
+kenarda eski "üst boşluk" ayarı geçerlidir. **Boştayken ince ışık çizgisine in**
+açıkken boştaki ada kenarda ince bir ışık çizgisine dönüşür.
+
 Varsayılan kısayollar:
 
 | Kısayol | İş |
 |---|---|
 | `Alt+Shift+N` | Hızlı notu aç/kapat (Ayarlar > Hızlı not'tan değişir) |
 | `Esc` | Açık paneli kapat |
+| `Alt` + sürükle | Adayı kenar boyunca taşı |
 
 ## Free ve Pro
 
@@ -214,7 +229,8 @@ src-tauri/         Tauri kabuğu: pencereler, komutlar, tepsi, lisans, güncelle
 src/               React arayüzü: ada (app/, components/, modules/) ve
                    Ayarlar Stüdyosu (settings/)
 extensions/cova-claude-bridge/   Manifest V3 uzantısı
-scripts/           measure-windows.ps1, dev-key.mjs
+scripts/           measure-windows.ps1, dev-key.mjs, make-icons.py (mağara logosundan
+                   tüm ikonları üretir; Pillow gerekir)
 docs/              Faz faz Windows elle kontrol listeleri
 ```
 

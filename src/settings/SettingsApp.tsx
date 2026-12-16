@@ -38,6 +38,7 @@ import {
 } from "./sections/Productivity";
 import { FullscreenSection, SystemSection } from "./sections/System";
 import { parseRoute, ROUTES, startStudio, useStudio } from "./store";
+import { CovaLogo } from "../components/ui/CovaLogo";
 
 type Icon = ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
 
@@ -157,6 +158,10 @@ export function SettingsApp() {
         aria-label={t("studio.windowTitle")}
         className="w-52 shrink-0 space-y-0.5 overflow-y-auto border-r border-white/5 p-3"
       >
+        <div className="mb-3 flex items-center gap-2 px-1.5 pt-1">
+          <CovaLogo size={26} />
+          <span className="text-sm font-semibold tracking-tight">Cova</span>
+        </div>
         {ROUTES.map((r) => {
           if (r === "onboarding") return null;
           const [Icon] = NAV[r];

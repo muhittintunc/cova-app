@@ -13,6 +13,7 @@ import { ModuleList } from "./sections/Modules";
 import { ShortcutField } from "./sections/Productivity";
 import { ThemePicker } from "./sections/Appearance";
 import { useStudio } from "./store";
+import { CovaLogo } from "../components/ui/CovaLogo";
 
 export const STEPS = [
   "welcome",
@@ -112,9 +113,12 @@ export function Onboarding() {
       data-testid="onboarding"
       className="mx-auto flex h-full max-w-xl flex-col px-8 py-10"
     >
-      <p className="text-xs text-white/50">
-        {t("onboarding.step", { n: i + 1, total: STEPS.length })}
-      </p>
+      <div className="flex items-center gap-3">
+        <CovaLogo size={step === "welcome" ? 56 : 28} title="Cova" />
+        <p className="text-xs text-white/50">
+          {t("onboarding.step", { n: i + 1, total: STEPS.length })}
+        </p>
+      </div>
       <h1 className="mt-1 mb-6 text-2xl font-semibold">
         {t(`onboarding.${step}.title`)}
       </h1>

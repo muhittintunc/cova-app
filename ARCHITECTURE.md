@@ -1278,3 +1278,52 @@ Faz 5, Ayarlar Stüdyosu'nu, ilk açılış sihirbazını, lisans/özellik katma
 - Kurulumlar kod imzası taşımaz.
 
 Elle test listesi: `docs/faz5-windows-checklist.md`.
+
+---
+
+## 25. Tasarım güncellemesi: alt kenarda minik mağara (16 Aralık 2026)
+
+Bu güncelleme modüllere dokunmadan yerleşimi, kabuk geometrisini, taşınabilirliği ve logoyu değiştirir. §7.1–§7.3'teki "üst kenar" tarifinin yerini, aksi belirtilmedikçe bu bölüm alır.
+
+### 25.1 Yerleşim
+
+- `cova-core/dock.rs` (saf geometri, 8 test): `layout(DockInput) -> DockLayout`.
+  - Alt kenar: pencere `work_area.bottom`'a sıfır oturur (`y = wa.y + wa.height − pencere yüksekliği`); görev çubuğunun arkasına girmez. Çalışma alanı boş dönerse (bazı sürücüler) monitörün tamamı kullanılır.
+  - Üst kenar: eski davranış, `top_margin_px` ile.
+  - Yatay: `horizontal_offset` (0..1) adanın boştaki merkezinin çalışma alanındaki oranıdır; 0 ve 1, boştaki adanın kenara 12 px kalacağı noktalardır. Pencere çalışma alanı içinde kırpılır; ağzın pencere içindeki x'i (`anchor_x`) arayüze bildirilir.
+  - Mıknatıs: sürüklerken 0, 0,5 ve 1'e çalışma alanı genişliğinin %3,5'i kadar yaklaşınca yapışır; arada serbesttir.
+- `src-tauri/window.rs`: `place_at` boyutu ve konumu ayarlar, bırakma bölgesini günceller ve `island://placement { edge, anchorX, dragging }` yayar.
+- Ayarlar şeması **v7**: `general.dockEdge` (`bottom` varsayılan, `top`) ve `general.horizontalOffset` (0,5). Göç `v6_to_v7` yalnızca eksik alanları ekler. **Mevcut kullanıcılar da alt kenarın ortasına taşınır** (`topMarginPx` korunur, Üst seçilince yine geçerli olur). Değer 0..1 dışına çıkarsa `sanitized()` kırpar, NaN ortaya döner.
+
+### 25.2 Yatay sürükleme
+
+- Tutamaç kemerin tepesindedir (26×10 px, üzerine gelince görünür); **Alt + sürükle** yüzeyin her yerinden çalışır.
+- Arayüz yalnızca `island_drag_start` ve `island_drag_end` gönderir (hareket kare başına bir `island_drag_move`). İmleci Rust okur: pencere imleçle birlikte kaydığı için web görünümünün işaretçi olayları güvenilir değildir. İmleç döngüsü sürükleme sırasında 16 ms'de bir çalışır, tıklama geçişini kapalı tutar ve sol tuş bırakılınca sürüklemeyi kendisi bitirir (`pump_drag`), böylece `pointerup` kaybolsa da sürükleme takılı kalmaz.
+- Bırakınca konum yalnızca değiştiyse `settings_update` ile atomik yazılır. Sürüklemeden sonra gelen tıklama yutulur; ada açılmaz.
+
+### 25.3 Mağara kabuğu
+
+- Biçimler (`src/lib/motion.ts`): boşta 108×24, kompakt 256×30 (en fazla iki bilgi), açık 560×268, bildirim 320×40, ince çizgi 64×4. Her biçimin eliptik kemer yarıçapı (`arch.rx/ry`) ve küçük taban yarıçapı (`base`) vardır; kemer tabanın karşısındadır (`cornersFor`).
+- Çizim: `border-radius` eliptik köşelerle motion'da yay animasyonuyla değişir. Alt kenarda `transform-origin: 50% 100%`; ada tabana bağlı kalarak yukarı büyür. Açık görünümde sekmeler tabanda, durum satırı kemerin altındadır.
+- Işık: `.island-surface.cave` içinde derinlik gölgesi (inset), tabanda tema başına `--cave-glow` sıcak ışık. Dosya sürüklenip ağza gelince (`dragActive`) ışık açılır ve ada raf sekmesiyle açılır: "ağız açılıp dosyayı içeri alır".
+- Otomatik gizleme (`general.autoHide`, daha önce hiç uygulanmamıştı): boştaki ada 64×4 ışık çizgisine iner; tıklama bölgesi imleçle yakalanabilsin diye kenara doğru 12 px'e büyütülür. Tutamaç çizgide yoktur; içerik gelince mağara geri açılır.
+- Kenar ışığı, ilerleme çizgisi (`cavePath`), ortam ışığı ve HUD adayla aynı ağız noktasına (`Anchor`) oturur. HUD alt kenarda adanın üstünde çıkar. Tam ekranda kalan gizlilik noktaları da aynı noktadadır.
+- Tıklama bölgesi `hitRegion(shape, scale, placement)`; Rust'taki bırakma bölgesi alt kenarda ağzın üstünde 360×64 px'tir (180 ms bekleme kuralı aynen geçerli, §7.2).
+
+### 25.4 Logo
+
+- `src/components/ui/CovaLogo.tsx`: gece mavisi kemerli kaya, bal rengi ağız ışığı, iki göz. `variant="mark"` Ayarlar menüsünde ve karşılama sihirbazında; `variant="eyes"` (yalnızca ışık ve gözler) boştaki adanın içinde, çünkü ada zaten mağaranın kendisidir.
+- `scripts/make-icons.py` (Pillow, bağımsız araç; proje bağımlılığı değil): aynı geometriyi 16× süper örneklemeyle çizer ve `src-tauri/icons/` altındaki tüm PNG'leri, çok boyutlu `icon.ico`'yu (16–256), yüksek kontrastlı `tray.png`'yi (açık gövde, koyu kontur; açık ve koyu görev çubuğunda okunur) ve uzantının 16/32/48/128 ikonlarını yeniden üretir.
+
+### 25.5 Plandan sapmalar ve notlar
+
+1. Mevcut kurulumlar da alt kenara taşınır (yeni varsayılan herkes için geçerli); eski görünüm Ayarlar > Genel > Kenar > Üst ile geri gelir.
+2. Kenar seçimi şimdilik Alt ve Üst'tür; yan kenarlar yoktur.
+3. `IslandShell` çerçevesi ölçeklenmemiş koordinatlarda çizilip sol üstten ölçeklenir; böylece ağız konumu genişlik ölçeğinden bağımsız hesaplanır.
+4. Rust `image` crate'i eklenmedi; ikonlar Python betiğiyle üretilip depoya konur.
+
+### 25.6 Doğrulanmamış noktalar
+
+- Gerçek Windows'ta denenmedi: görev çubuğu otomatik gizliyken ve görev çubuğu üstte/yanda iken çalışma alanı, sürüklemenin akıcılığı, çoklu monitörde DPI değişimi, yeni ikonların tepside ve Başlat'ta görünüşü.
+
+Elle test listesi: `docs/magara-windows-checklist.md`.

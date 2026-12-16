@@ -1,14 +1,22 @@
 import { motion } from "motion/react";
-import type { Shape } from "../../lib/motion";
-import { TOP_OFFSET } from "../../lib/motion";
+import type { Anchor, Shape } from "../../lib/motion";
+import { anchoredStyle } from "../../lib/motion";
 
 /** Medya çalarken kapsülün arkasında palet renginde yumuşak ışık (temaya göre şiddet). */
-export function AmbientGlow({ shape, on }: { shape: Shape; on: boolean }) {
+export function AmbientGlow({
+  shape,
+  anchor,
+  on,
+}: {
+  shape: Shape;
+  anchor: Anchor;
+  on: boolean;
+}) {
   return (
     <motion.div
       aria-hidden
-      className="pointer-events-none absolute left-1/2 -translate-x-1/2"
-      style={{ top: TOP_OFFSET - 4 }}
+      className="pointer-events-none absolute"
+      style={{ ...anchoredStyle(anchor, 4), x: "-50%" }}
       initial={false}
       animate={{
         width: shape.width * 0.92,

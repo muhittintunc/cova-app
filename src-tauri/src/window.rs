@@ -5,18 +5,24 @@
 //! piksel bazlı geçiş sunmadığı için imleç konumu yoklanır ve imleç adanın üzerine
 //! gelince pencere tıklanabilir yapılır (`PointerTracker`).
 //!
-//! Faz 2: pencere seçilen monitörün üst ortasına üst boşluk ve genişlik ölçeğiyle
-//! yerleşir; DPI değişiminde (`WM_DPICHANGED` → `ScaleFactorChanged`) ve monitör
-//! takılıp çıkarıldığında yeniden konumlanır. Tam ekran politikası adayı
-//! bastırdığında imleç döngüsü pencereyi her zaman tıklama geçirir tutar.
+//! Faz 2: pencere seçilen monitöre genişlik ölçeğiyle yerleşir; DPI değişiminde
+//! (`WM_DPICHANGED` → `ScaleFactorChanged`) ve monitör takılıp çıkarıldığında yeniden
+//! konumlanır. Tam ekran politikası adayı bastırdığında imleç döngüsü pencereyi her
+//! zaman tıklama geçirir tutar.
+//!
+//! 16 Aralık 2026 tasarım güncellemesi: ada varsayılan olarak çalışma alanının alt
+//! kenarına (görev çubuğunun hemen üstüne) oturur ve kenar boyunca sola-sağa
+//! sürüklenebilir. Geometri `cova_core::dock` içindedir; burada yalnızca monitör
+//! bilgisi okunur, pencere taşınır ve arayüze `island://placement` gönderilir.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use cova_core::dock::{self, DockInput, IslandPlacement, PhysRect};
 use cova_core::island::{PointerSample, PointerTracker};
 use cova_core::model::PointerState;
-use cova_core::settings::{MonitorPref, Settings};
+use cova_core::settings::{DockEdge, MonitorPref, Settings};
 use cova_platform::WindowShell;
 use cova_platform::mock::now_ms;
 use parking_lot::Mutex;
@@ -31,8 +37,41 @@ pub const ISLAND_LABEL: &str = "island";
 /// yay animasyonunun taşması için pay bırakılmıştır.
 pub const WINDOW_WIDTH: f64 = 760.0;
 pub const WINDOW_HEIGHT: f64 = 420.0;
-/// Pencerenin üst kenarındaki bu şerit, sürüklenen dosya için rafı tetikler.
-pub const DROP_ZONE_HEIGHT: f64 = 56.0;
+
+/// Adanın yerleşimi ve süren yatay sürükleme. `AppState::dock` içinde tutulur.
+#[derive(Debug, Clone, Copy)]
+pub struct DockState {
+    pub placement: IslandPlacement,
+    /// Sürüklemede o anki (henüz kaydedilmemiş) yatay konum.
+    pub live_offset: Option<f32>,
+    pub drag: Option<DragState>,
+}
+
+impl Default for DockState {
+    fn default() -> Self {
+        Self {
+            placement: IslandPlacement {
+                edge: DockEdge::Bottom,
+                anchor_x: WINDOW_WIDTH / 2.0,
+                dragging: false,
+            },
+            live_offset: None,
+            drag: None,
+        }
+    }
+}
+
+/// Süren bir sürükleme: imleç ile ada merkezi arasındaki fark ve kullanılan monitör.
+#[derive(Debug, Clone, Copy)]
+pub struct DragState {
+    pub grab_dx: f64,
+    pub work_area: PhysRect,
+    pub scale: f64,
+    /// Kabuk sol tuşu en az bir kez basılı bildirdi mi? (Windows). Bildirdiyse
+    /// tuş bırakılınca sürükleme imleç döngüsünde de biter; arayüzün `pointerup`
+    /// olayı kaçsa bile konum kaydedilir.
+    pub saw_button: bool,
+}
 
 pub fn island(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(ISLAND_LABEL)
@@ -63,10 +102,39 @@ pub fn window_size(width_scale: f32) -> (f64, f64) {
     (WINDOW_WIDTH * factor, WINDOW_HEIGHT * factor)
 }
 
-/// Pencereyi seçilen monitörün üst ortasına yerleştirir ve platform döngüsüne
-/// adanın hangi monitörde olduğunu bildirir (parlaklık hedefi ve tam ekran
-/// politikası bunu kullanır).
+fn work_area_of(monitor: &Monitor) -> PhysRect {
+    let wa = monitor.work_area();
+    let (pos, size) = (wa.position, wa.size);
+    if size.width == 0 || size.height == 0 {
+        // Bazı sürücüler çalışma alanı bildirmez; monitörün tamamı kullanılır.
+        let (p, s) = (monitor.position(), monitor.size());
+        return PhysRect {
+            x: p.x,
+            y: p.y,
+            width: s.width,
+            height: s.height,
+        };
+    }
+    PhysRect {
+        x: pos.x,
+        y: pos.y,
+        width: size.width,
+        height: size.height,
+    }
+}
+
+/// Pencereyi ayarlardaki kenar ve yatay konuma göre yerleştirir ve platform
+/// döngüsüne adanın hangi monitörde olduğunu bildirir (parlaklık hedefi ve tam
+/// ekran politikası bunu kullanır).
 pub fn place(app: &AppHandle, settings: &Settings) -> Result<(), tauri::Error> {
+    let offset = app
+        .try_state::<AppState>()
+        .and_then(|s| s.dock.lock().live_offset)
+        .unwrap_or(settings.general.horizontal_offset);
+    place_at(app, settings, offset)
+}
+
+fn place_at(app: &AppHandle, settings: &Settings, offset: f32) -> Result<(), tauri::Error> {
     let Some(win) = island(app) else {
         return Ok(());
     };
@@ -74,23 +142,153 @@ pub fn place(app: &AppHandle, settings: &Settings) -> Result<(), tauri::Error> {
         tracing::warn!("monitör bulunamadı; pencere yerinde bırakıldı");
         return Ok(());
     };
-    let scale = monitor.scale_factor();
     let (width, height) = window_size(settings.general.width_scale);
+    let layout = dock::layout(&DockInput {
+        work_area: work_area_of(&monitor),
+        scale: monitor.scale_factor(),
+        window_width: width,
+        window_height: height,
+        edge: settings.general.dock_edge,
+        horizontal_offset: offset,
+        top_margin_px: settings.general.top_margin_px,
+    });
     win.set_size(LogicalSize::new(width, height))?;
-    let width_px = (width * scale).round() as i32;
-    let pos = monitor.position();
-    let size = monitor.size();
-    let x = pos.x + (size.width as i32 - width_px) / 2;
-    let y = pos.y + (f64::from(settings.general.top_margin_px) * scale).round() as i32
-        - (8.0 * scale).round() as i32;
-    win.set_position(PhysicalPosition::new(x, y.max(pos.y)))?;
+    win.set_position(PhysicalPosition::new(layout.window_x, layout.window_y))?;
     if let Some(state) = app.try_state::<AppState>() {
-        state.pointer.lock().set_window_width(width);
+        state.pointer.lock().set_drop_zone(layout.drop_zone);
         state
             .runtime
             .set_island_monitor(monitor.name().cloned().unwrap_or_default());
+        let placement = {
+            let mut dock = state.dock.lock();
+            dock.placement = IslandPlacement {
+                edge: settings.general.dock_edge,
+                anchor_x: layout.anchor_x,
+                dragging: dock.drag.is_some(),
+            };
+            dock.placement
+        };
+        if let Err(e) = app.emit("island://placement", placement) {
+            tracing::warn!("yerleşim olayı gönderilemedi: {e}");
+        }
     }
     Ok(())
+}
+
+/// Yatay sürüklemeyi başlatır (tutamak veya Alt+sürükle). İmleç ile ada merkezi
+/// arasındaki fark saklanır ki ada imlecin altında zıplamasın.
+pub fn drag_start(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let settings = state.settings();
+    let (Some(monitor), Ok(cursor)) = (
+        pick_monitor(app, &settings.general.monitor),
+        app.cursor_position(),
+    ) else {
+        return;
+    };
+    let work_area = work_area_of(&monitor);
+    let scale = monitor.scale_factor();
+    let mut dock = state.dock.lock();
+    let offset = dock
+        .live_offset
+        .unwrap_or(settings.general.horizontal_offset);
+    dock.drag = Some(DragState {
+        grab_dx: dock::grab_offset(work_area, scale, cursor.x, offset),
+        work_area,
+        scale,
+        saw_button: false,
+    });
+    dock.live_offset = Some(offset);
+    dock.placement.dragging = true;
+    let placement = dock.placement;
+    drop(dock);
+    if let Err(e) = app.emit("island://placement", placement) {
+        tracing::warn!("yerleşim olayı gönderilemedi: {e}");
+    }
+}
+
+/// Sürüklemede imlece göre yeni konumu uygular (mıknatıs dahil). Sürükleme yoksa
+/// bir şey yapmaz.
+pub fn drag_move(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let Ok(cursor) = app.cursor_position() else {
+        return;
+    };
+    let next = {
+        let mut dock = state.dock.lock();
+        let Some(drag) = dock.drag else {
+            return;
+        };
+        let next = dock::offset_from_cursor(drag.work_area, drag.scale, cursor.x, drag.grab_dx);
+        if dock.live_offset == Some(next) {
+            return;
+        }
+        dock.live_offset = Some(next);
+        next
+    };
+    if let Err(e) = place_at(app, &state.settings(), next) {
+        tracing::warn!("ada taşınamadı: {e}");
+    }
+}
+
+/// Sürüklemeyi bitirir ve konumu ayar dosyasına atomik olarak kaydeder.
+pub fn drag_end(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let finished = {
+        let mut dock = state.dock.lock();
+        let Some(_) = dock.drag.take() else {
+            return;
+        };
+        dock.placement.dragging = false;
+        (dock.live_offset, dock.placement)
+    };
+    let (offset, placement) = finished;
+    if let Err(e) = app.emit("island://placement", placement) {
+        tracing::warn!("yerleşim olayı gönderilemedi: {e}");
+    }
+    let Some(offset) = offset else {
+        return;
+    };
+    let saved = state.settings().general.horizontal_offset;
+    if (saved - offset).abs() > f32::EPSILON {
+        let patch = serde_json::json!({ "general": { "horizontalOffset": offset } });
+        if let Err(e) = crate::update_settings(app, &patch) {
+            tracing::warn!("ada konumu kaydedilemedi: {e}");
+        }
+    }
+    state.dock.lock().live_offset = None;
+}
+
+/// İmleç döngüsünün sürüklemeye katkısı: sürükleme sürüyorsa konumu günceller;
+/// kabuk sol tuşu bir kez basılı bildirdiyse bırakıldığında sürüklemeyi bitirir.
+/// Sürükleme sürüyorsa `true` döner (pencere bu sırada tıklama geçirmemelidir).
+fn pump_drag(app: &AppHandle, button_down: bool) -> bool {
+    let Some(state) = app.try_state::<AppState>() else {
+        return false;
+    };
+    let end = {
+        let mut dock = state.dock.lock();
+        let Some(drag) = dock.drag.as_mut() else {
+            return false;
+        };
+        if button_down {
+            drag.saw_button = true;
+        }
+        drag.saw_button && !button_down
+    };
+    if end {
+        drag_end(app);
+        false
+    } else {
+        drag_move(app);
+        true
+    }
 }
 
 fn replace_later(app: &AppHandle) {
@@ -215,10 +413,13 @@ pub fn spawn_pointer_loop(
                         continue;
                     }
                 };
+                let dragging = pump_drag(&app, sample.primary_down);
                 let decision = tracker.lock().step(sample);
                 // Tam ekran/kara liste politikası adayı bastırdıysa imleç ne derse
-                // desin pencere tıklamaları geçirir.
-                let want = decision.click_through || suppressed.load(Ordering::Relaxed);
+                // desin pencere tıklamaları geçirir. Yatay sürükleme sürerken imleç
+                // adanın dışına kaysa bile pencere tıklanabilir kalır.
+                let want =
+                    !dragging && (decision.click_through || suppressed.load(Ordering::Relaxed));
                 if want != click_through {
                     match win.set_ignore_cursor_events(want) {
                         Ok(()) => click_through = want,
@@ -236,7 +437,12 @@ pub fn spawn_pointer_loop(
                         tracing::warn!("imleç olayı gönderilemedi: {e}");
                     }
                 }
-                std::thread::sleep(Duration::from_millis(decision.next_poll.interval_ms()));
+                let poll = if dragging {
+                    cova_core::island::PollRate::Near
+                } else {
+                    decision.next_poll
+                };
+                std::thread::sleep(Duration::from_millis(poll.interval_ms()));
             }
         });
     if let Err(e) = spawned {

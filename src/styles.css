@@ -29,6 +29,8 @@
   --island-blur: none;
   --accent: #8b7bff;
   --glow-opacity: 0.55;
+  --cave-glow: #ffb547;
+  --cave-glow-opacity: 0.5;
 }
 
 :root[data-theme="frosted_glass"] {
@@ -48,6 +50,8 @@
   --island-blur: blur(18px) saturate(1.4);
   --accent: #9ad7ff;
   --glow-opacity: 0.4;
+  --cave-glow: #ffc56b;
+  --cave-glow-opacity: 0.42;
 }
 
 :root[data-theme="pure_oled"] {
@@ -60,6 +64,9 @@
   --island-blur: none;
   --accent: #ffffff;
   --glow-opacity: 0;
+  /* OLED: sıcak ışık yalnızca ince bir iz; siyah piksel siyah kalır. */
+  --cave-glow: #ffb547;
+  --cave-glow-opacity: 0.22;
 }
 
 :root[data-theme="dynamic_album_tint"] {
@@ -77,6 +84,8 @@
   --island-blur: none;
   --accent: var(--tint-b);
   --glow-opacity: 0.7;
+  --cave-glow: color-mix(in oklab, var(--tint-a) 55%, #ffb547);
+  --cave-glow-opacity: 0.55;
 }
 
 html,
@@ -96,6 +105,125 @@ body,
   border: 1px solid var(--island-border);
   box-shadow: var(--island-shadow);
   backdrop-filter: var(--island-blur);
+}
+
+/*
+ * Mağara kabuğu (16 Aralık 2026 tasarım güncellemesi). Kemerin içinde hafif bir
+ * derinlik gölgesi, tabanda (ağızda) sıcak bir amber ışık. Biçim (köşe yarıçapları)
+ * motion ile çizilir; burada yalnızca ışık ve gölge vardır.
+ */
+.island-surface.cave {
+  box-shadow:
+    var(--island-shadow),
+    inset 0 9px 16px -8px rgb(0 0 0 / 0.6),
+    inset 0 -1px 0 rgb(255 255 255 / 0.04);
+}
+
+.island-surface.cave[data-edge="bottom"] {
+  /* Alt kenarda gölge yukarı doğru düşer; görev çubuğuna gölge taşmaz. */
+  box-shadow:
+    0 -6px 22px rgb(0 0 0 / 0.38),
+    inset 0 9px 16px -8px rgb(0 0 0 / 0.6),
+    inset 0 -1px 0 rgb(255 255 255 / 0.04);
+}
+
+.cave-glow {
+  position: absolute;
+  left: 50%;
+  width: 78%;
+  height: 120%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: var(--cave-glow-opacity);
+  transition: opacity 260ms ease;
+}
+
+.cave[data-edge="bottom"] .cave-glow {
+  bottom: -55%;
+  background: radial-gradient(
+    ellipse 50% 55% at 50% 100%,
+    var(--cave-glow),
+    transparent 78%
+  );
+}
+
+.cave[data-edge="top"] .cave-glow {
+  top: -55%;
+  background: radial-gradient(
+    ellipse 50% 55% at 50% 0%,
+    var(--cave-glow),
+    transparent 78%
+  );
+}
+
+/* Sürüklenen dosya ağza gelince ışık açılır (Drop Shelf). */
+.cave[data-mouth="open"] .cave-glow {
+  opacity: min(1, calc(var(--cave-glow-opacity) * 1.9));
+}
+
+/* Otomatik gizleme: ada ince bir ışık çizgisine iner. */
+.island-surface.cave[data-shape="line"] {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--cave-glow) 30%,
+    var(--cave-glow) 70%,
+    transparent
+  );
+  border-color: transparent;
+  box-shadow: 0 0 10px color-mix(in oklab, var(--cave-glow) 70%, transparent);
+  opacity: 0.85;
+}
+
+.island-surface.cave[data-shape="line"] .cave-glow {
+  display: none;
+}
+
+/* Yatay sürükleme tutamağı: kemerin tepesinde ince bir çizgi. */
+.cave-handle {
+  position: absolute;
+  left: 50%;
+  width: 26px;
+  height: 10px;
+  transform: translateX(-50%);
+  cursor: grab;
+  touch-action: none;
+  z-index: 2;
+}
+
+.cave-handle::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--island-muted);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.cave[data-edge="bottom"] .cave-handle {
+  top: 0;
+}
+
+.cave[data-edge="top"] .cave-handle {
+  bottom: 0;
+}
+
+.cave[data-hover="true"] .cave-handle::after {
+  opacity: 0.45;
+}
+
+.cave-handle:hover::after,
+.cave[data-dragging="true"] .cave-handle::after {
+  opacity: 0.9;
+}
+
+.cave[data-dragging="true"],
+.cave[data-dragging="true"] .cave-handle {
+  cursor: grabbing;
 }
 
 .text-muted {

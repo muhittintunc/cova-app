@@ -120,7 +120,8 @@
     "demo": "Demo data",
     "scenario": "Scenario: {{name}}",
     "hide": "Hide island",
-    "pinned": "Pinned"
+    "pinned": "Pinned",
+    "move": "Move: drag (Alt + drag works too)"
   },
   "errors": {
     "desktopOnly": "The Cova interface runs inside the desktop app.",
@@ -305,8 +306,17 @@
       "monitorPrimaryTag": "primary",
       "topMargin": "Top margin",
       "widthScale": "Width scale",
-      "autoHide": "Hide when idle",
-      "reducedMotion": "Reduce motion"
+      "autoHide": "Shrink to a thin light line when idle",
+      "reducedMotion": "Reduce motion",
+      "dockEdge": "Edge",
+      "dockBottom": "Bottom (above the taskbar)",
+      "dockTop": "Top",
+      "position": "Horizontal position",
+      "posLeft": "Left",
+      "posCenter": "Center",
+      "posRight": "Right",
+      "posCustom": "Custom ({{pct}}%)",
+      "positionHint": "You can slide the island along the edge by its thin handle on top, or with Alt + drag."
     },
     "appearance": {
       "theme": "Theme",

@@ -39,6 +39,8 @@ export function ExpandedView() {
   const demo = useDataStore((s) => s.demoData);
   const scenario = useDataStore((s) => s.scenario);
   const error = useDataStore((s) => s.error);
+  // Alt kenarda sekmeler tabanda kalır; ada yukarı doğru açılır (§25).
+  const bottom = useIslandStore((s) => s.placement.edge) === "bottom";
 
   // Üst kenarda sürükleme bekletilince ada rafı gösterir (§7.2, 180 ms eşiği Rust'ta).
   useEffect(() => {
@@ -50,8 +52,14 @@ export function ExpandedView() {
   );
 
   return (
-    <div className="flex h-full w-full flex-col px-5 pt-3 pb-3">
-      <div className="flex items-center gap-2">
+    <div
+      data-testid="expanded-view"
+      data-edge={bottom ? "bottom" : "top"}
+      className={`flex h-full w-full px-5 ${
+        bottom ? "flex-col-reverse pt-4 pb-2.5" : "flex-col pt-3 pb-3"
+      }`}
+    >
+      <div data-testid="expanded-tabs" className="flex items-center gap-2">
         <Tabs dense value={tab} options={tabs} onChange={setTab} />
         <PrivacyDots dot={layout.privacy} />
         <div className="ml-auto flex items-center gap-1">
@@ -76,7 +84,7 @@ export function ExpandedView() {
         </div>
       </div>
 
-      <div className="mt-3 min-h-0 flex-1">
+      <div className={`min-h-0 flex-1 ${bottom ? "mb-2.5" : "mt-3"}`}>
         {tab === "media" && <MediaPanel />}
         {tab === "ai" && <AiPanel />}
         {tab === "system" && <SystemPanel />}

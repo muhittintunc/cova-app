@@ -7,7 +7,9 @@ import type { CompactLayout } from "../ipc/bindings/CompactLayout";
 import type { IslandEvent } from "../ipc/bindings/IslandEvent";
 import type { IslandMachine } from "../ipc/bindings/IslandMachine";
 import type { IslandMode } from "../ipc/bindings/IslandMode";
+import type { IslandPlacement } from "../ipc/bindings/IslandPlacement";
 import type { PointerState } from "../ipc/bindings/PointerState";
+import { DEFAULT_PLACEMENT } from "../lib/motion";
 
 export const initialMachine: IslandMachine = {
   mode: "idle",
@@ -89,15 +91,19 @@ interface IslandStore {
   machine: IslandMachine;
   layout: CompactLayout;
   pointer: PointerState;
+  /** Rust'ın bildirdiği yerleşim: kenar, ağzın pencere içindeki x'i, sürükleniyor mu. */
+  placement: IslandPlacement;
   send: (event: IslandEvent) => void;
   setLayout: (layout: CompactLayout) => void;
   setPointer: (pointer: PointerState) => void;
+  setPlacement: (placement: IslandPlacement) => void;
 }
 
 export const useIslandStore = create<IslandStore>((set, get) => ({
   machine: initialMachine,
   layout: emptyLayout,
   pointer: { inside: false, dragHover: false },
+  placement: DEFAULT_PLACEMENT,
   send: (event) => {
     set({ machine: applyIslandEvent(get().machine, event) });
   },
@@ -113,5 +119,8 @@ export const useIslandStore = create<IslandStore>((set, get) => ({
     if (pointer.dragHover !== prev.dragHover) {
       get().send(pointer.dragHover ? "drag_entered" : "drag_left");
     }
+  },
+  setPlacement: (placement) => {
+    set({ placement });
   },
 }));

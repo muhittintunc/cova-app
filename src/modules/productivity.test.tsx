@@ -5,11 +5,9 @@ import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it } from "vitest";
 import { expandPinned, startProductivity } from "../app/productivity";
 import { NotificationCapsule } from "../components/island/NotificationCapsule";
-import {
-  ProgressBorder,
-  roundedRectPath,
-} from "../components/island/ProgressBorder";
+import { ProgressBorder, cavePath } from "../components/island/ProgressBorder";
 import { i18n } from "../i18n";
+import { SHAPES, cornersFor } from "../lib/motion";
 import type { ClipItem } from "../ipc/bindings/ClipItem";
 import type { FocusState } from "../ipc/bindings/FocusState";
 import type { ShelfItem } from "../ipc/bindings/ShelfItem";
@@ -95,10 +93,18 @@ describe("yardımcılar", () => {
     expect(focusProgress({ ...running, remainingMs: -5 })).toBe(1);
   });
 
-  it("roundedRectPath üst ortadan başlar ve kapanır", () => {
-    const d = roundedRectPath(200, 40, 20);
-    expect(d.startsWith("M 100")).toBe(true);
+  it("cavePath üst ortadan başlar, kemeri eliptik çizer ve kapanır", () => {
+    const d = cavePath(200, 40, cornersFor(SHAPES.compact, "bottom"));
+    expect(d.startsWith("M 100 0")).toBe(true);
+    expect(d).toContain("A 44 28 0 0 1 200 28");
     expect(d.trim().endsWith("Z")).toBe(true);
+  });
+
+  it("cavePath yarıçapları kenarlara sığdırır", () => {
+    const d = cavePath(60, 10, cornersFor(SHAPES.expanded, "bottom"));
+    // 40 px kemer 10 px yüksekliğe ve 30 px yarım genişliğe kırpılır.
+    expect(d).not.toMatch(/A 40 /);
+    expect(d).toContain("A 30 ");
   });
 
   it("presetMinutes ön ayarları ve sınırlanmış özel süreyi verir", () => {
@@ -126,13 +132,16 @@ describe("yardımcılar", () => {
 });
 
 describe("ProgressBorder", () => {
-  const shape = { width: 560, height: 268, radius: 40 };
+  const shape = SHAPES.expanded;
+  const anchor = { cx: 380, edge: "bottom" as const };
   it("boştayken çizilmez", () => {
-    const { container } = mount(<ProgressBorder shape={shape} focus={idleFocus} />);
+    const { container } = mount(
+      <ProgressBorder shape={shape} anchor={anchor} focus={idleFocus} />,
+    );
     expect(container.querySelector("[data-testid=progress-border]")).toBeNull();
   });
   it("çalışırken ilerlemeyi dashoffset olarak çizer", () => {
-    mount(<ProgressBorder shape={shape} focus={running} />);
+    mount(<ProgressBorder shape={shape} anchor={anchor} focus={running} />);
     const el = screen.getByTestId("progress-border");
     expect(el.dataset.phase).toBe("focus");
     expect(Number(el.dataset.progress)).toBeCloseTo(0.4);

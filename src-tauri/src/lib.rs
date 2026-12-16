@@ -67,7 +67,9 @@ pub(crate) fn update_settings(app: &AppHandle, patch: &Value) -> CmdResult<Setti
     }
     if (old.general.monitor != new.general.monitor
         || old.general.top_margin_px != new.general.top_margin_px
-        || old.general.width_scale != new.general.width_scale)
+        || old.general.width_scale != new.general.width_scale
+        || old.general.dock_edge != new.general.dock_edge
+        || old.general.horizontal_offset != new.general.horizontal_offset)
         && let Err(e) = window::place(app, &new)
     {
         tracing::warn!("ada yeniden konumlanamadı: {e}");
@@ -166,9 +168,14 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     );
     bridge::spawn_forwarder(handle.clone(), &browser_bridge);
 
+    // Bırakma bölgesi ilk yerleşimde (`window::place`) kenara göre güncellenir.
     let pointer = Arc::new(Mutex::new(PointerTracker::new(
-        window::WINDOW_WIDTH,
-        window::DROP_ZONE_HEIGHT,
+        cova_core::dock::drop_zone(
+            settings.general.dock_edge,
+            window::WINDOW_WIDTH / 2.0,
+            window::WINDOW_WIDTH,
+            window::WINDOW_HEIGHT,
+        ),
         settings.shelf.dwell_ms,
     )));
     let shutting_down = Arc::new(AtomicBool::new(false));
@@ -184,6 +191,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         saver: SettingsSaver::spawn(store.clone()),
         store,
         pointer: Arc::clone(&pointer),
+        dock: Mutex::new(window::DockState::default()),
         island_visible: AtomicBool::new(false),
         shutting_down: Arc::clone(&shutting_down),
         productivity,
@@ -292,6 +300,10 @@ pub fn run() {
             commands::island::island_get_snapshot,
             commands::island::island_set_hit_region,
             commands::island::island_hide,
+            commands::island::island_get_placement,
+            commands::island::island_drag_start,
+            commands::island::island_drag_move,
+            commands::island::island_drag_end,
             commands::media::media_control,
             commands::settings::settings_get,
             commands::settings::settings_update,
