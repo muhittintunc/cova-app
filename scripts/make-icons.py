@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Cova mağara logosunu çizer ve tüm ikon dosyalarını yeniden üretir.
+Cova "kenardan bakan yaratık" logosunu çizer ve tüm ikon dosyalarını yeniden üretir.
 
 Çizim `src/components/ui/CovaLogo.tsx` ile aynı geometriyi kullanır (64 birimlik
-tuval): gece mavisi kemerli kaya, ağzında bal rengi ışık, içeriden bakan iki göz.
+tuval): görev çubuğu çizgisinde koyu organik bir kemer, üst kenarına tutunan iki
+minik pati ve karanlıktan bakan iki parlak, çekik göz.
 Her boyut 16 kat büyük çizilip küçültülür; böylece 16 px'te bile kenarlar temiz
 kalır.
 
-Kullanım (depo kökünden):  python3 scripts/make-icons.py
+Kullanım (depo kökünden):  python3 scripts/make-icons.py   (Windows: py scripts/make-icons.py)
 Gereken tek paket Pillow'dur (`pip install pillow`); proje bağımlılığı değildir,
 yalnızca ikonlar değişince çalıştırılır. Üretilen dosyalar depoya eklenir.
 """
@@ -48,6 +49,20 @@ def bezier(p0: Point, p1: Point, p2: Point, p3: Point, n: int = 48) -> list[Poin
     return out
 
 
+def quad(p0: Point, c: Point, p1: Point, n: int = 32) -> list[Point]:
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        u = 1 - t
+        out.append((u * u * p0[0] + 2 * u * t * c[0] + t * t * p1[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p1[1]))
+    return out
+
+
+def quad_shape(a: Point, c_top: Point, b: Point, c_bottom: Point) -> list[Point]:
+    """SVG'deki `M a Q c_top b Q c_bottom a Z` (göz) biçimi."""
+    return quad(a, c_top, b) + quad(b, c_bottom, a)[1:]
+
+
 def dome(left: float, right: float, top: float, base: float, shoulder: float) -> list[Point]:
     """Kemerli tepe, düz taban: CovaLogo.tsx'teki iki kübik eğri."""
     mid = (left + right) / 2
@@ -56,11 +71,15 @@ def dome(left: float, right: float, top: float, base: float, shoulder: float) ->
     return pts
 
 
-# Logonun 64 birimlik geometrisi (CovaLogo.tsx ile aynı).
-ROCK = dome(5, 59, 8, 57, 27)
-MOUTH = dome(17.5, 46.5, 27.5, 57, 38)
-EYES = [(27.2, 44.0), (36.8, 44.0)]
-EYE_R = (2.5, 3.4)
+# Logonun 64 birimlik geometrisi (CovaLogo.tsx ile aynı: LOGO_ARCH, LOGO_EYES, LOGO_PAWS).
+ARCH = dome(6, 58, 12, 56, 26)
+EYES = [
+    quad_shape((20.5, 36.5), (24.5, 32.5), (29.0, 39.5), (25.5, 43.0)),
+    quad_shape((43.5, 36.5), (39.5, 32.5), (35.0, 39.5), (38.5, 43.0)),
+]
+PUPILS = [(25.2, 38.2), (38.8, 38.2)]
+PUPIL_R = (0.95, 2.3)
+PAWS = [((19.0, 17.2), -35.0), ((45.0, 17.2), 35.0)]
 
 
 class Canvas:
@@ -116,109 +135,125 @@ def paint(base: Image.Image, fill: Image.Image, mask: Image.Image) -> None:
     base.alpha_composite(Image.composite(fill, Image.new("RGBA", base.size, (0, 0, 0, 0)), mask))
 
 
-def draw_cave(img: Image.Image, cv: Canvas, *, rock_top: str, rock_bottom: str, rim: bool) -> None:
+def rotated(points: list[Point], center: Point, degrees: float) -> list[Point]:
+    a = math.radians(degrees)
+    ca, sa = math.cos(a), math.sin(a)
+    cx, cy = center
+    return [(cx + (x - cx) * ca - (y - cy) * sa, cy + (x - cx) * sa + (y - cy) * ca) for x, y in points]
+
+
+def ellipse_pts(c: Point, rx: float, ry: float, n: int = 48) -> list[Point]:
+    return [(c[0] + rx * math.cos(2 * math.pi * i / n), c[1] + ry * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def draw_creature(
+    img: Image.Image,
+    cv: Canvas,
+    *,
+    body_top: str,
+    body_bottom: str,
+    rim: tuple[int, int, int, int],
+    rim_width: float,
+    eye: str,
+    paw: str,
+    toe: tuple[int, int, int, int],
+    glow: bool,
+    line: tuple[int, int, int, int] | None,
+) -> None:
     size = cv.size
-    # Kaya.
-    rock_mask = cv.mask()
-    ImageDraw.Draw(rock_mask).polygon(cv.poly(ROCK), fill=255)
-    paint(img, vertical_gradient(size, rock_top, rock_bottom), rock_mask)
+    d = ImageDraw.Draw(img)
+    # Görev çubuğu çizgisi.
+    if line is not None:
+        x0, y0 = cv.pt((2, 55))
+        x1, y1 = cv.pt((62, 58))
+        d.rounded_rectangle((x0, y0, x1, y1), radius=1.5 * cv.k, fill=line)
 
-    # Kayanın tepesinde ince ışık kenarı.
-    if rim:
-        rim_img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        arc = bezier((12, 30), (17, 18), (24, 13), (32, 13))
-        w = round(2.2 * cv.k)
-        dr = ImageDraw.Draw(rim_img)
-        dr.line(cv.poly(arc), fill=(255, 255, 255, 255), width=w, joint="curve")
-        for p in (arc[0], arc[-1]):  # yuvarlak uçlar
-            x, y = cv.pt(p)
-            dr.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=(255, 255, 255, 255))
-        rim_img.putalpha(rim_img.getchannel("A").point(lambda a: a * 40 // 255))
-        img.alpha_composite(rim_img)
+    # Kenar (dış çizgi) önce, gövde üstüne: gövdeyi kalınlaştırılmış maskeyle çevreler.
+    body = cv.mask()
+    ImageDraw.Draw(body).polygon(cv.poly(ARCH), fill=255)
+    if rim_width > 0:
+        grow = 2 * (round(rim_width * cv.k) // 2) + 1
+        ring = body.filter(ImageFilter.MaxFilter(grow))
+        paint(img, Image.new("RGBA", (size, size), rim), ring)
+    paint(img, vertical_gradient(size, body_top, body_bottom), body)
 
-    # Ağızdan kayaya taşan sıcak ışık (kayanın içinde kalır).
-    spill = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    cx, cy = cv.pt((32, 55))
-    r = 20 * cv.k
-    ImageDraw.Draw(spill).ellipse((cx - r, cy - r * 0.8, cx + r, cy + r * 0.8), fill=hex_rgb("#ff9f3a") + (120,))
-    spill = spill.filter(ImageFilter.GaussianBlur(7 * cv.k))
-    spill.putalpha(ImageChops.multiply(spill.getchannel("A"), rock_mask))
-    img.alpha_composite(spill)
+    # Gözlerin arkasındaki sıcak ışık (gövdenin içinde kalır).
+    if glow:
+        halo = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        cx, cy = cv.pt((32, 38.5))
+        ImageDraw.Draw(halo).ellipse(
+            (cx - 15 * cv.k, cy - 8 * cv.k, cx + 15 * cv.k, cy + 8 * cv.k),
+            fill=hex_rgb("#ffb547") + (110,),
+        )
+        halo = halo.filter(ImageFilter.GaussianBlur(4 * cv.k))
+        halo.putalpha(ImageChops.multiply(halo.getchannel("A"), body))
+        img.alpha_composite(halo)
 
-    # Mağara ağzı.
-    mouth_mask = cv.mask()
-    ImageDraw.Draw(mouth_mask).polygon(cv.poly(MOUTH), fill=255)
-    glow = radial_gradient(
-        size,
-        cv.pt((32, 54.6)),
-        23 * cv.k,
-        [(0.0, "#ffe7ad"), (0.38, "#ffb547"), (0.78, "#b8561c"), (1.0, "#4a2010")],
-    )
-    paint(img, glow, mouth_mask)
+    # Gözler ve dikey göz bebekleri.
+    for shape, pupil in zip(EYES, PUPILS):
+        d.polygon(cv.poly(shape), fill=hex_rgb(eye) + (255,))
+        d.polygon(cv.poly(ellipse_pts(pupil, *PUPIL_R)), fill=hex_rgb("#120c06") + (255,))
 
-    # Gözler: hafif parıltı + açık renkli göz.
-    eyes = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    halo = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    de, dh = ImageDraw.Draw(eyes), ImageDraw.Draw(halo)
-    for e in EYES:
-        x, y = cv.pt(e)
-        rx, ry = EYE_R[0] * cv.k, EYE_R[1] * cv.k
-        dh.ellipse((x - rx * 2, y - ry * 1.7, x + rx * 2, y + ry * 1.7), fill=(255, 244, 214, 110))
-        de.ellipse((x - rx, y - ry, x + rx, y + ry), fill=(255, 248, 228, 255))
-    img.alpha_composite(halo.filter(ImageFilter.GaussianBlur(2.2 * cv.k)))
-    img.alpha_composite(eyes)
-
-    # Zemin.
-    ground = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    x0, y0 = cv.pt((3, 56))
-    x1, y1 = cv.pt((61, 59))
-    ImageDraw.Draw(ground).rounded_rectangle((x0, y0, x1, y1), radius=1.5 * cv.k, fill=hex_rgb("#0a0d1c") + (255,))
-    img.alpha_composite(ground)
+    # Kemerin kenarına tutunan patiler.
+    for center, angle in PAWS:
+        d.polygon(cv.poly(rotated(ellipse_pts(center, 5, 3.3), center, angle)), fill=hex_rgb(paw) + (255,))
+        for dx in (-2.4, 0.0, 2.4):
+            toe_c = rotated([(center[0] + dx, center[1] - (2.3 if dx == 0 else 1.6))], center, angle)[0]
+            d.polygon(cv.poly(ellipse_pts(toe_c, 0.85, 0.85, 16)), fill=toe)
 
 
 def app_icon() -> Image.Image:
-    """Uygulama ikonu: yumuşak köşeli gece karosu üzerinde mağara."""
+    """Uygulama ikonu: yumuşak köşeli gece karosu üzerinde kenardan bakan yaratık."""
     size = 64 * SS
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     tile = Image.new("L", (size, size), 0)
     pad = 2 * SS
     ImageDraw.Draw(tile).rounded_rectangle((pad, pad, size - pad, size - pad), radius=14 * SS, fill=255)
-    paint(img, vertical_gradient(size, "#3d4c94", "#141935"), tile)
-    # Karonun tepesinde yumuşak ışık.
+    paint(img, vertical_gradient(size, "#39407a", "#12142a"), tile)
     sheen = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    ImageDraw.Draw(sheen).ellipse((-8 * SS, -26 * SS, 72 * SS, 22 * SS), fill=(255, 255, 255, 34))
+    ImageDraw.Draw(sheen).ellipse((-8 * SS, -26 * SS, 72 * SS, 22 * SS), fill=(255, 255, 255, 30))
     sheen = sheen.filter(ImageFilter.GaussianBlur(6 * SS))
     sheen.putalpha(ImageChops.multiply(sheen.getchannel("A"), tile))
     img.alpha_composite(sheen)
-    # Mağarayı karonun içine yerleştir; zemin karonun alt kenarına yakın.
-    cv = Canvas(scale=0.82, dx=32 - 32 * 0.82, dy=55.5 - 59 * 0.82)
-    cave = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw_cave(cave, cv, rock_top="#1d2550", rock_bottom="#0b0f20", rim=True)
-    cave.putalpha(ImageChops.multiply(cave.getchannel("A"), tile))
-    img.alpha_composite(cave)
+    cv = Canvas(scale=0.86, dx=32 - 32 * 0.86, dy=56.5 - 58 * 0.86)
+    art = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw_creature(
+        art,
+        cv,
+        body_top="#1c1d28",
+        body_bottom="#030305",
+        rim=(255, 255, 255, 46),
+        rim_width=1.2,
+        eye="#ffe7b0",
+        paw="#2a2b38",
+        toe=(200, 203, 230, 180),
+        glow=True,
+        line=(154, 160, 200, 150),
+    )
+    art.putalpha(ImageChops.multiply(art.getchannel("A"), tile))
+    img.alpha_composite(art)
     return img
 
 
 def tray_icon() -> Image.Image:
-    """Tepsi ikonu: açık ve koyu görev çubuğunda okunur, yüksek kontrastlı."""
+    """Tepsi ikonu: koyu gövde, açık kontur ve parlak gözler; açık ve koyu görev
+    çubuğunda okunur."""
     size = 64 * SS
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    cv = Canvas(scale=1.08, dx=32 - 32 * 1.08, dy=60.5 - 57 * 1.08)
-    outline = cv.mask()
-    ImageDraw.Draw(outline).polygon(cv.poly(ROCK), fill=255)
-    outline = outline.filter(ImageFilter.MaxFilter(2 * (round(2.4 * SS) // 2) + 1))
-    paint(img, Image.new("RGBA", (size, size), hex_rgb("#0d1124") + (255,)), outline)
-    rock = cv.mask()
-    ImageDraw.Draw(rock).polygon(cv.poly(ROCK), fill=255)
-    paint(img, Image.new("RGBA", (size, size), hex_rgb("#f2efe6") + (255,)), rock)
-    mouth = cv.mask()
-    ImageDraw.Draw(mouth).polygon(cv.poly(MOUTH), fill=255)
-    paint(img, Image.new("RGBA", (size, size), hex_rgb("#ffa928") + (255,)), mouth)
-    d = ImageDraw.Draw(img)
-    for e in EYES:
-        x, y = cv.pt(e)
-        rx, ry = EYE_R[0] * cv.k * 1.25, EYE_R[1] * cv.k * 1.15
-        d.ellipse((x - rx, y - ry, x + rx, y + ry), fill=hex_rgb("#141935") + (255,))
+    cv = Canvas(scale=1.06, dx=32 - 32 * 1.06, dy=61 - 56 * 1.06)
+    draw_creature(
+        img,
+        cv,
+        body_top="#15151d",
+        body_bottom="#050507",
+        rim=hex_rgb("#f2efe6") + (255,),
+        rim_width=3.2,
+        eye="#ffb547",
+        paw="#f2efe6",
+        toe=hex_rgb("#15151d") + (255,),
+        glow=False,
+        line=None,
+    )
     return img
 
 

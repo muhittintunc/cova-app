@@ -1,7 +1,8 @@
 /**
- * Adanın kendisi: tek bir mağara yüzeyi (üstte yüksek yarıçaplı kemer, tabanı
- * görev çubuğuna düz oturur), mod değişince yay animasyonuyla boyut değiştirir
- * (ARCHITECTURE.md §9, §25). Alt kenarda tabandan yukarı doğru açılır; Rust'ın
+ * Adanın kendisi: görev çubuğunun çizgisinden bakan simsiyah bir kabartı ("kenardan
+ * bakan yaratık", ARCHITECTURE.md §26); mod değişince yay animasyonuyla tabandan
+ * yukarı doğru büyür (§9, §25). Odak bloğu sürerken ilerleme, gözlerin çevresindeki
+ * ince halkadadır; dosya sürüklenince kenarda patiler belirir. Alt kenarda tabandan yukarı doğru açılır; Rust'ın
  * bildirdiği ağız konumuna (`island://placement`) yatayda hizalanır. Görünen sınırı
  * Rust'a bildirir; tıklama geçişi bu dikdörtgene göre açılıp kapanır.
  *
@@ -49,8 +50,8 @@ import { CompactView, IdleView } from "./CompactView";
 import { ExpandedView } from "./ExpandedView";
 import { HudOverlay } from "./HudOverlay";
 import { NotificationCapsule } from "./NotificationCapsule";
+import { CreaturePaws, PeekEqualizer } from "./Creature";
 import { PrivacyDots } from "./PrivacyDots";
-import { ProgressBorder } from "./ProgressBorder";
 
 /** Bir tekerlek çentiğinin değiştirdiği oran (%2). */
 const WHEEL_STEP = 0.02;
@@ -151,7 +152,18 @@ export function IslandShell() {
   const placement = useIslandStore((s) => s.placement);
   const hovering = useIslandStore((s) => s.pointer.inside);
   const dragActive = useIslandStore((s) => s.machine.dragActive);
-  const notification = layout.notification;
+  const focus = useProductivityStore((s) => s.focus);
+  const quiet = useDataStore(
+    (s) => s.settings?.focus.quietDuringFocus ?? false,
+  );
+  // "Rahatsız Etmeyin": odak sürerken Cova bildirimleri susar; odağın kendi
+  // bitiş bildirimi (ve mola bitişi) yine gösterilir.
+  const notification =
+    quiet &&
+    focus.phase === "focus" &&
+    layout.notification?.kind.type !== "focus_finished"
+      ? null
+      : layout.notification;
   const shape = shapeFor(mode, notification !== null, autoHide);
   const edge = placement.edge;
   const frame = frameSize(scale);
@@ -160,7 +172,6 @@ export function IslandShell() {
   const drag = useHorizontalDrag();
   const onWheel = useWheelAdjust();
   const hidden = visibility === "hidden";
-  const focus = useProductivityStore((s) => s.focus);
   const { t } = useTranslation();
 
   useHoverIntent();
@@ -210,10 +221,10 @@ export function IslandShell() {
           on={playing && mode !== "idle"}
         />
         <AlertEdge shape={shape} anchor={anchor} level={alert} />
-        <ProgressBorder shape={shape} anchor={anchor} focus={focus} />
         <motion.div
           data-testid="island"
           data-mode={mode}
+          data-quiet={notification !== layout.notification}
           data-edge={edge}
           data-shape={isLine ? "line" : "cave"}
           data-hover={hovering}
@@ -282,6 +293,17 @@ export function IslandShell() {
             </motion.div>
           </AnimatePresence>
         </motion.div>
+        {dragActive && (
+          <CreaturePaws cx={anchor.cx} width={shape.width} edge={edge} />
+        )}
+        {playing && mode === "idle" && !isLine && notification === null && (
+          <PeekEqualizer
+            style={{
+              left: anchor.cx + shape.width / 2 + 4,
+              ...(edge === "bottom" ? { bottom: 2 } : { top: TOP_OFFSET + 2 }),
+            }}
+          />
+        )}
         <HudOverlay
           position={
             edge === "bottom"

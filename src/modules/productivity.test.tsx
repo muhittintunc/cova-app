@@ -5,9 +5,7 @@ import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it } from "vitest";
 import { expandPinned, startProductivity } from "../app/productivity";
 import { NotificationCapsule } from "../components/island/NotificationCapsule";
-import { ProgressBorder, cavePath } from "../components/island/ProgressBorder";
 import { i18n } from "../i18n";
-import { SHAPES, cornersFor } from "../lib/motion";
 import type { ClipItem } from "../ipc/bindings/ClipItem";
 import type { FocusState } from "../ipc/bindings/FocusState";
 import type { ShelfItem } from "../ipc/bindings/ShelfItem";
@@ -81,7 +79,7 @@ beforeEach(async () => {
   useIslandStore.setState({
     machine: initialMachine,
     layout: emptyLayout,
-    pointer: { inside: false, dragHover: false },
+    pointer: { inside: false, dragHover: false, gaze: null },
   });
   useProductivityStore.setState(initialProductivity);
 });
@@ -91,20 +89,6 @@ describe("yardımcılar", () => {
     expect(focusProgress(idleFocus)).toBe(0);
     expect(focusProgress(running)).toBeCloseTo(0.4);
     expect(focusProgress({ ...running, remainingMs: -5 })).toBe(1);
-  });
-
-  it("cavePath üst ortadan başlar, kemeri eliptik çizer ve kapanır", () => {
-    const d = cavePath(200, 40, cornersFor(SHAPES.compact, "bottom"));
-    expect(d.startsWith("M 100 0")).toBe(true);
-    expect(d).toContain("A 44 28 0 0 1 200 28");
-    expect(d.trim().endsWith("Z")).toBe(true);
-  });
-
-  it("cavePath yarıçapları kenarlara sığdırır", () => {
-    const d = cavePath(60, 10, cornersFor(SHAPES.expanded, "bottom"));
-    // 40 px kemer 10 px yüksekliğe ve 30 px yarım genişliğe kırpılır.
-    expect(d).not.toMatch(/A 40 /);
-    expect(d).toContain("A 30 ");
   });
 
   it("presetMinutes ön ayarları ve sınırlanmış özel süreyi verir", () => {
@@ -128,23 +112,6 @@ describe("yardımcılar", () => {
     ).toBe("https://ornek.test/a");
     expect(textFromDataTransfer(dt({ "text/plain": "not" }))).toBe("not");
     expect(textFromDataTransfer(dt({ "text/plain": "  " }))).toBeNull();
-  });
-});
-
-describe("ProgressBorder", () => {
-  const shape = SHAPES.expanded;
-  const anchor = { cx: 380, edge: "bottom" as const };
-  it("boştayken çizilmez", () => {
-    const { container } = mount(
-      <ProgressBorder shape={shape} anchor={anchor} focus={idleFocus} />,
-    );
-    expect(container.querySelector("[data-testid=progress-border]")).toBeNull();
-  });
-  it("çalışırken ilerlemeyi dashoffset olarak çizer", () => {
-    mount(<ProgressBorder shape={shape} anchor={anchor} focus={running} />);
-    const el = screen.getByTestId("progress-border");
-    expect(el.dataset.phase).toBe("focus");
-    expect(Number(el.dataset.progress)).toBeCloseTo(0.4);
   });
 });
 

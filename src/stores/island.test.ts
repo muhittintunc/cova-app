@@ -30,9 +30,9 @@ describe("useIslandStore", () => {
   });
 
   it("sürükleme bayrağı drag olaylarına çevrilir", () => {
-    useIslandStore.getState().setPointer({ inside: true, dragHover: true });
+    useIslandStore.getState().setPointer({ inside: true, dragHover: true, gaze: null });
     expect(useIslandStore.getState().machine.dragActive).toBe(true);
-    useIslandStore.getState().setPointer({ inside: false, dragHover: false });
+    useIslandStore.getState().setPointer({ inside: false, dragHover: false, gaze: null });
     expect(useIslandStore.getState().machine.dragActive).toBe(false);
   });
 });

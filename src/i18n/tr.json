@@ -10,7 +10,8 @@
     "quit": "Cova'dan çık",
     "hud": "Ses/parlaklık göstergesi",
     "micMute": "Mikrofonu sustur",
-    "settings": "Ayarlar…"
+    "settings": "Ayarlar…",
+    "focus": "Odak Stüdyosu…"
   },
   "theme": {
     "obsidian_dark": "Obsidyen Koyu",
@@ -34,7 +35,6 @@
     "ai": "AI",
     "system": "Sistem",
     "shelf": "Raf",
-    "focus": "Odak",
     "clipboard": "Pano",
     "notes": "Not"
   },
@@ -121,7 +121,8 @@
     "scenario": "Senaryo: {{name}}",
     "hide": "Adayı gizle",
     "pinned": "Sabitlendi",
-    "move": "Taşı: sürükle (Alt + sürükle de olur)"
+    "move": "Taşı: sürükle (Alt + sürükle de olur)",
+    "openFocus": "Odak Stüdyosu'nu aç"
   },
   "errors": {
     "desktopOnly": "Cova arayüzü masaüstü uygulamasının içinde çalışır.",
@@ -238,7 +239,8 @@
     "customBreak": "Mola (dk)",
     "soundOn": "Uyarı sesi açık",
     "soundOff": "Uyarı sesi kapalı",
-    "completed": "Bu oturumda {{count}} odak bloğu"
+    "completed": "Bu oturumda {{count}} odak bloğu",
+    "session": "Bu oturum: {{label}}"
   },
   "clipboard": {
     "enabled": "Pano geçmişi",
@@ -281,11 +283,11 @@
       "shelf": "Raf",
       "system": "Sistem",
       "fullscreen": "Tam ekran",
-      "focus": "Odak",
       "clipboard": "Pano",
       "notes": "Hızlı not",
       "license": "Lisans",
-      "about": "Hakkında"
+      "about": "Hakkında",
+      "focusStudio": "Odak Stüdyosu"
     },
     "loading": "Ayarlar yükleniyor…",
     "saved": "Kaydedildi",
@@ -349,10 +351,6 @@
       "click_through": "Göster ama tıklamaları geçir",
       "blacklist": "Bu uygulamalar öndeyken gizle",
       "placeholder": "ornek.exe"
-    },
-    "focus": {
-      "preset": "Ön ayar",
-      "sound": "Süre dolunca ses çal"
     },
     "clipboard": {
       "enabled": "Pano geçmişini tut",
@@ -434,7 +432,7 @@
     "finish": "Cova'yı kullanmaya başla",
     "welcome": {
       "title": "Cova'ya hoş geldin",
-      "text": "Ekranın üstündeki ada medya, sistem, Claude kullanımı ve üretkenlik araçlarını tek yerde gösterir. Birkaç seçimle hazırlayalım."
+      "text": "Ekranın altında, görev çubuğunun çizgisinden bakan minik Cova; medya, Claude kullanımı ve hızlı araçları tek yerde gösterir. Birkaç seçimle hazırlayalım."
     },
     "language": {
       "title": "Dil"
@@ -451,13 +449,47 @@
       "title": "Kısayollar",
       "text": "Hızlı not her yerden bu kısayolla açılır."
     },
+    "drop": {
+      "title": "İlk dosyanı yuvaya sürükle",
+      "text": "Masaüstünden bir dosyayı ekranın altındaki Cova'ya sürükle ve bir an bekle: patileriyle tutunur, yuvasını açar ve dosyayı rafa alır.",
+      "waiting": "Dosyanı bekliyorum…",
+      "success": "Yakaladı! \"{{name}}\" rafta.",
+      "locked": "Drop Shelf bir Pro özelliği. Önceki adımdan geliştirici kilidini açabilir ya da bu adımı atlayabilirsin.",
+      "try": "Örnek bir not bırak"
+    },
     "bridge": {
       "title": "Tarayıcı köprüsü",
       "text": "claude.ai'deki kesin kullanım yüzdesini görmek için uzantıyı Chrome veya Edge'e yükle, sonra Ayarlar > AI ve köprü'den eşleştir. Bu adımı atlayabilirsin; Cova yerel Claude CLI kayıtlarından tahmin yapar."
     },
     "done": {
       "title": "Hazır",
-      "text": "Ada ekranın üstünde. Tepsideki Cova simgesinden ayarlara her zaman dönebilirsin."
+      "text": "Cova görev çubuğunun hemen üstünde, seni izliyor. Tepsideki Cova simgesinden ayarlara ve Odak Stüdyosu'na her zaman dönebilirsin."
     }
+  },
+  "creature": {
+    "calm": "Cova: her şey sakin",
+    "music": "Cova: müzik çalıyor",
+    "warn": "Cova: Claude kullanımı %80'in üstünde",
+    "critical": "Cova: Claude kullanımı %95'in üstünde",
+    "mic": "Mikrofon açık",
+    "camera": "Kamera açık"
+  },
+  "focusStudio": {
+    "windowTitle": "Cova Odak Stüdyosu",
+    "title": "Odak Stüdyosu",
+    "task": "Bu oturum",
+    "taskPlaceholder": "ör. Rapor yazımı",
+    "quiet": "Odak sırasında Rahatsız Etmeyin",
+    "quietHint": "Odak bloğu sürerken Cova bildirimleri ve sesleri susar; odağın bitiş bildirimi yine gelir.",
+    "windowsDnd": "Windows'un kendi Rahatsız Etmeyin modu uygulamalarca açılamaz; tek tıkla oradan açabilirsin.",
+    "openDnd": "Windows bildirim ayarlarını aç",
+    "stats": "İstatistikler",
+    "today": "Bugün",
+    "week": "Bu hafta",
+    "last7": "Son 7 gün (dakika)",
+    "blocks_one": "{{count}} odak bloğu",
+    "blocks_other": "{{count}} odak bloğu",
+    "minutes": "{{minutes}} dk",
+    "hoursMinutes": "{{hours}} sa {{minutes}} dk"
   }
 }

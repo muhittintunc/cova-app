@@ -10,7 +10,6 @@ export type ExpandedTab =
   | "ai"
   | "system"
   | "shelf"
-  | "focus"
   | "clipboard"
   | "notes";
 

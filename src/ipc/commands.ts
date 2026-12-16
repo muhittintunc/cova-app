@@ -4,6 +4,7 @@ import type { BridgeStatus } from "./bindings/BridgeStatus";
 import type { ClaudeDirInfo } from "./bindings/ClaudeDirInfo";
 import type { ClipboardView } from "./bindings/ClipboardView";
 import type { FocusCommand } from "./bindings/FocusCommand";
+import type { FocusSession } from "./bindings/FocusSession";
 import type { FocusState } from "./bindings/FocusState";
 import type { IslandSnapshot } from "./bindings/IslandSnapshot";
 import type { IslandPlacement } from "./bindings/IslandPlacement";
@@ -27,7 +28,10 @@ export interface MonitorInfo {
   height: number;
 }
 
-/** Ayarlar Stüdyosu rotaları (src-tauri/src/settings_window.rs ile aynı). */
+/**
+ * Ayarlar Stüdyosu rotaları (src-tauri/src/settings_window.rs ile aynı). Odak
+ * ayrı bir penceredir (`#/focus`, `commands.openFocus`).
+ */
 export type StudioRoute =
   | "general"
   | "appearance"
@@ -36,7 +40,6 @@ export type StudioRoute =
   | "shelf"
   | "system"
   | "fullscreen"
-  | "focus"
   | "clipboard"
   | "notes"
   | "license"
@@ -111,6 +114,11 @@ export const commands = {
   focusState: () => call<FocusState>("focus_state"),
   focus: (command: FocusCommand) =>
     call<FocusState>("focus_command", { command }),
+  /** Odak Stüdyosu (ayrı pencere) ve odak geçmişi. */
+  openFocus: () => call<null>("focus_open_window"),
+  focusHistory: () => call<FocusSession[]>("focus_history"),
+  /** Windows'un Rahatsız Etmeyin ayarını açar (yalnızca Windows). */
+  openDndSettings: () => call<null>("focus_open_dnd_settings"),
 
   // Faz 4: akıllı pano (K9)
   clipboardList: () => call<ClipboardView>("clipboard_list"),

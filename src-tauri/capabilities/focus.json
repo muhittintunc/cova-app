@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "focus",
+  "description": "Odak Stüdyosu penceresinin izinleri: olay dinleme ve Cova komutları.",
+  "windows": ["focus"],
+  "permissions": ["core:event:default", "core:app:default"]
+}

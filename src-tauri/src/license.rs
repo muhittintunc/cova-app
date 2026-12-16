@@ -142,7 +142,11 @@ pub fn refresh(app: &AppHandle) -> CmdResult<LicenseView> {
     let (ent, _) = compute(&state.services, &state.settings());
     *state.license.lock() = ent.clone();
     let mut next = state.settings();
-    if !license::enforce(&mut next, &ent).is_empty() {
+    let locked = license::enforce(&mut next, &ent);
+    license::remember_auto_locked(&mut next, &locked);
+    // Pro açıldıysa Free'de kendiliğinden kapatılan pano/raf geri gelir.
+    let restored = license::restore_auto_locked(&mut next, &ent);
+    if !locked.is_empty() || restored {
         // Kilitlenen ayarlar normal güncelleme yolundan kapatılır ki çalışma
         // zamanı (köprü, pano, ada konumu) aynı anda uyum sağlasın.
         let patch = serde_json::to_value(&next)

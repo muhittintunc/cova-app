@@ -151,6 +151,7 @@ export class FakeTransport implements Transport {
         remainingMs: 0,
         completedFocus: 0,
       },
+      focus_history: [],
       scratchpad_load: "",
       license_state: freeLicense,
       update_status: updateFixture,

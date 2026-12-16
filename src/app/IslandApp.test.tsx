@@ -32,7 +32,7 @@ beforeEach(() => {
   useIslandStore.setState({
     machine: initialMachine,
     layout: emptyLayout,
-    pointer: { inside: false, dragHover: false },
+    pointer: { inside: false, dragHover: false, gaze: null },
     placement: DEFAULT_PLACEMENT,
   });
 });
@@ -52,9 +52,9 @@ describe("IslandApp", () => {
     expect(screen.getByTestId("island").dataset.mode).toBe("compact");
     await waitFor(() => {
       const last = fake.called("island_set_hit_region").at(-1);
-      // Alt kenar, ortada: 256×30 kompakt mağara tabana oturur.
+      // Alt kenar, ortada: 200×26 ultra kompakt kabartı tabana oturur.
       expect(last?.args).toEqual({
-        rect: { x: 252, y: 390, width: 256, height: 30 },
+        rect: { x: 280, y: 394, width: 200, height: 26 },
       });
     });
   });
@@ -63,7 +63,7 @@ describe("IslandApp", () => {
     mount();
     await screen.findByTestId("island");
     act(() => {
-      fake.emit("island://pointer", { inside: true, dragHover: false });
+      fake.emit("island://pointer", { inside: true, dragHover: false, gaze: null });
     });
     await waitFor(() => {
       expect(screen.getByTestId("island").dataset.mode).toBe("expanded");
@@ -115,7 +115,7 @@ describe("IslandApp", () => {
     );
 
     act(() => {
-      fake.emit("island://pointer", { inside: true, dragHover: false });
+      fake.emit("island://pointer", { inside: true, dragHover: false, gaze: null });
     });
     await waitFor(() => {
       expect(screen.getByTestId("island").dataset.mode).toBe("expanded");
@@ -150,7 +150,7 @@ describe("IslandApp", () => {
     mount();
     await screen.findByTestId("island");
     act(() => {
-      fake.emit("island://pointer", { inside: true, dragHover: false });
+      fake.emit("island://pointer", { inside: true, dragHover: false, gaze: null });
     });
     await waitFor(() => {
       expect(screen.getByTestId("island").dataset.mode).toBe("expanded");
@@ -202,10 +202,10 @@ describe("IslandApp", () => {
     await waitFor(() => {
       const last = fake.called("island_set_hit_region").at(-1);
       const r = last?.args?.rect as Record<string, number>;
-      expect(r.x).toBeCloseTo((912 - 108 * 1.2) / 2);
-      expect(r.y).toBeCloseTo(504 - 24 * 1.2);
-      expect(r.width).toBeCloseTo(108 * 1.2);
-      expect(r.height).toBeCloseTo(24 * 1.2);
+      expect(r.x).toBeCloseTo((912 - 64 * 1.2) / 2);
+      expect(r.y).toBeCloseTo(504 - 16 * 1.2);
+      expect(r.width).toBeCloseTo(64 * 1.2);
+      expect(r.height).toBeCloseTo(16 * 1.2);
     });
   });
   it("ai://alert gelince kenar ışığı amber, %95 üstünde nefes alan kırmızı olur", async () => {
@@ -264,7 +264,7 @@ describe("IslandApp", () => {
     await waitFor(() => {
       const last = fake.called("island_set_hit_region").at(-1);
       expect(last?.args).toEqual({
-        rect: { x: 120 - 54, y: 8, width: 108, height: 24 },
+        rect: { x: 120 - 32, y: 8, width: 64, height: 16 },
       });
     });
   });
@@ -315,10 +315,108 @@ describe("IslandApp", () => {
     mount();
     await screen.findByTestId("island");
     act(() => {
-      fake.emit("island://pointer", { inside: false, dragHover: true });
+      fake.emit("island://pointer", { inside: false, dragHover: true, gaze: null });
     });
     expect(screen.getByTestId("island").dataset.mouth).toBe("open");
     expect(screen.getByTestId("expanded-view").dataset.edge).toBe("bottom");
     expect(screen.getByTestId("expanded-view").className).toContain("flex-col-reverse");
   });
+
+  it("boşta: siyah kabartıdan bakan gözler; müzik çalarken yanında mikro ses dalgası", async () => {
+    mount();
+    const island = await screen.findByTestId("island");
+    expect(island.dataset.mode).toBe("idle");
+    const eyes = await screen.findByTestId("creature-eyes");
+    // Demo medyası çalıyor: gözler albüm rengini alır.
+    expect(eyes.dataset.tone).toBe("music");
+    expect(screen.getByTestId("peek-equalizer")).toBeTruthy();
+    act(() => {
+      fake.emit("media://snapshot", null);
+    });
+    expect(screen.queryByTestId("peek-equalizer")).toBeNull();
+    expect(screen.getByTestId("creature-eyes").dataset.tone).toBe("calm");
+  });
+
+  it("imleç yaklaşınca gözler ona bakar; mikrofon açıkken kırmızı nokta", async () => {
+    mount();
+    await screen.findByTestId("island");
+    act(() => {
+      fake.emit("island://pointer", {
+        inside: false,
+        dragHover: false,
+        gaze: { x: -1, y: -2 },
+      });
+      fake.emit("island://layout", {
+        ...emptyLayout,
+        privacy: { mic: true, camera: false },
+      });
+    });
+    // İçerik gelince ada kompakta geçer; çıkış animasyonu sürerken eski gözler
+    // de DOM'da olabilir. Hepsi aynı yöne bakar.
+    for (const eyes of screen.getAllByTestId("creature-eyes")) {
+      expect(eyes.dataset.gaze).toBe("-1,-2");
+    }
+    expect(screen.getAllByTestId("creature-mic").length).toBeGreaterThan(0);
+  });
+
+  it("dosya sürüklenince patiler belirir; açık görünümde Odak sekmesi yok, Stüdyo düğmesi var", async () => {
+    mount();
+    await screen.findByTestId("island");
+    expect(screen.queryByTestId("creature-paws")).toBeNull();
+    act(() => {
+      fake.emit("island://pointer", { inside: false, dragHover: true, gaze: null });
+    });
+    expect(screen.getByTestId("creature-paws")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Odak" })).toBeNull();
+    for (const name of ["Medya", "AI", "Raf", "Pano", "Not"]) {
+      expect(screen.getByRole("tab", { name })).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Odak Stüdyosu'nu aç" }));
+    expect(fake.called("focus_open_window")).toHaveLength(1);
+    act(() => {
+      fake.emit("island://pointer", { inside: false, dragHover: false, gaze: null });
+    });
+    expect(screen.queryByTestId("creature-paws")).toBeNull();
+  });
+
+  it("Rahatsız Etmeyin: odak sürerken bildirimler susar, odak bitişi yine gelir", async () => {
+    mount();
+    await screen.findByTestId("island");
+    act(() => {
+      fake.emit("settings://changed", {
+        ...settingsFixture,
+        focus: { ...settingsFixture.focus, quietDuringFocus: true },
+      });
+      fake.emit("focus://state", {
+        phase: "focus",
+        paused: false,
+        preset: "classic",
+        totalMs: 1_500_000,
+        remainingMs: 1_000_000,
+        completedFocus: 0,
+      });
+      fake.emit("island://layout", {
+        ...emptyLayout,
+        notification: {
+          id: 1,
+          kind: { type: "battery_low", percent: 15 },
+          expiresAtMs: Date.now() + 4000,
+        },
+      });
+    });
+    expect(screen.queryByText("Pil azaldı: %15")).toBeNull();
+    expect(screen.getByTestId("island").dataset.quiet).toBe("true");
+    act(() => {
+      fake.emit("island://layout", {
+        ...emptyLayout,
+        notification: {
+          id: 2,
+          kind: { type: "focus_finished", phase: "focus", next: "break" },
+          expiresAtMs: Date.now() + 4000,
+        },
+      });
+    });
+    expect(await screen.findByText("Odak süresi bitti, mola zamanı")).toBeTruthy();
+  });
 });
+

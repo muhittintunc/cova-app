@@ -7,13 +7,15 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::focus::{FocusPreset, MAX_MINUTES, MIN_MINUTES};
+use crate::focus_log::clean_label;
 use crate::fullscreen::{BorderlessMode, normalize_exe};
 use crate::island::{DEFAULT_SHELF_DWELL_MS, MAX_SHELF_DWELL_MS, MIN_SHELF_DWELL_MS};
+use crate::license::Feature;
 use crate::model::{HudMode, MockScenario, ModuleId};
 use crate::shortcut::{DEFAULT_SCRATCHPAD_SHORTCUT, normalize_shortcut};
 
 /// Güncel şema sürümü. Değiştirirken `migrate.rs` içine bir göç ekleyin.
-pub const SCHEMA_VERSION: u32 = 7;
+pub const SCHEMA_VERSION: u32 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -242,6 +244,12 @@ pub struct FocusSettings {
     pub custom_break_min: u16,
     /// Süre dolunca kısa bir uyarı sesi çalınsın mı.
     pub sound: bool,
+    /// Şema v8: "Bu oturum" görev etiketi (Odak Stüdyosu); geçmişe yazılır.
+    pub task_label: String,
+    /// Şema v8: odak bloğu sürerken Cova bildirimleri ve sesleri susar ("Rahatsız
+    /// Etmeyin"). Windows'un kendi Rahatsız Etmeyin modu belgelenmiş bir API ile
+    /// açılamadığı için Odak Stüdyosu onun ayar sayfasına da bağlantı verir.
+    pub quiet_during_focus: bool,
 }
 
 impl Default for FocusSettings {
@@ -251,6 +259,8 @@ impl Default for FocusSettings {
             custom_focus_min: 30,
             custom_break_min: 5,
             sound: true,
+            task_label: String::new(),
+            quiet_during_focus: false,
         }
     }
 }
@@ -314,6 +324,10 @@ pub struct LicenseSettings {
     /// Kasadaki geliştirici anahtarının son 4 karakteri (şema v6). Anahtarın
     /// kendisi yalnızca işletim sistemi kasasında durur.
     pub key_hint: Option<String>,
+    /// Şema v8: Free sürümde yetki yüzünden kendiliğinden kapatılan, varsayılanı
+    /// açık özellikler (pano, raf). Pro açılınca yalnızca bunlar geri açılır;
+    /// kullanıcının kendi kapattıkları kapalı kalır.
+    pub auto_locked: Vec<Feature>,
 }
 
 /// Güncelleme denetimi (şema v6, §12.5). Güncelleme kaynağı yapılandırılmamış
@@ -465,6 +479,11 @@ impl Settings {
         let f = &mut self.focus;
         f.custom_focus_min = f.custom_focus_min.clamp(MIN_MINUTES, MAX_MINUTES);
         f.custom_break_min = f.custom_break_min.clamp(MIN_MINUTES, MAX_MINUTES);
+        f.task_label = clean_label(&f.task_label);
+
+        let locked = &mut self.license.auto_locked;
+        locked.sort();
+        locked.dedup();
 
         let mut clip: Vec<String> = Vec::new();
         for e in self.clipboard.blacklist.iter().map(|e| normalize_exe(e)) {
@@ -528,6 +547,18 @@ mod tests {
         );
     }
 
+    /// Belgelenen varsayılanlar (README, Ayarlar, sihirbaz) kodla aynı kalmalı.
+    #[test]
+    fn documented_defaults() {
+        let s = Settings::default();
+        assert_eq!(s.general.dock_edge, DockEdge::Bottom);
+        assert!((s.general.horizontal_offset - 0.5).abs() < f32::EPSILON);
+        assert!(s.clipboard.enabled);
+        assert_eq!(s.scratchpad.shortcut, "Alt+Shift+N");
+        assert!(!s.focus.quiet_during_focus);
+        assert!(s.license.auto_locked.is_empty());
+    }
+
     #[test]
     fn defaults_are_already_sane() {
         assert_eq!(Settings::default().sanitized(), Settings::default());
@@ -565,7 +596,18 @@ mod tests {
         s.focus.custom_break_min = 9_999;
         s.clipboard.blacklist = vec![r"C:\Apps\KeePassXC.exe".into(), "keepassxc".into()];
         s.scratchpad.shortcut = "N".into();
+        s.focus.task_label = "  Rapor\nyazımı ".into();
+        s.license.auto_locked = vec![
+            Feature::DropShelf,
+            Feature::ClipboardHistory,
+            Feature::DropShelf,
+        ];
         let s = s.sanitized();
+        assert_eq!(s.focus.task_label, "Rapor yazımı");
+        assert_eq!(
+            s.license.auto_locked,
+            vec![Feature::DropShelf, Feature::ClipboardHistory]
+        );
         assert_eq!(s.focus.custom_focus_min, MIN_MINUTES);
         assert_eq!(s.focus.custom_break_min, MAX_MINUTES);
         assert_eq!(s.clipboard.blacklist, vec!["keepassxc.exe"]);

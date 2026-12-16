@@ -1,4 +1,4 @@
-import { EyeOff, Pin } from "lucide-react";
+import { EyeOff, Pin, Timer } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { run } from "../../app/bridge";
@@ -6,7 +6,6 @@ import { commands } from "../../ipc/commands";
 import { describeError, lockedFeature } from "../../lib/errors";
 import { AiPanel } from "../../modules/ai/AiPanel";
 import { ClipboardPanel } from "../../modules/clipboard/ClipboardPanel";
-import { FocusPanel } from "../../modules/focus/FocusPanel";
 import { MediaPanel } from "../../modules/media/MediaPanel";
 import { ScratchpadPanel } from "../../modules/notes/ScratchpadPanel";
 import { ShelfPanel } from "../../modules/shelf/ShelfPanel";
@@ -18,14 +17,17 @@ import { IconButton } from "../ui/IconButton";
 import { Tabs } from "../ui/Tabs";
 import { PrivacyDots } from "./PrivacyDots";
 
+/**
+ * Kapsül yalnızca hızlı bakış ve anlık işler içindir (§26). Odak/Pomodoro kendi
+ * penceresindedir (Odak Stüdyosu); buradan tek tıkla açılır.
+ */
 const TAB_ORDER: readonly ExpandedTab[] = [
   "media",
   "ai",
-  "system",
   "shelf",
-  "focus",
   "clipboard",
   "notes",
+  "system",
 ];
 
 export function ExpandedView() {
@@ -65,6 +67,15 @@ export function ExpandedView() {
         <div className="ml-auto flex items-center gap-1">
           <IconButton
             size="sm"
+            label={t("island.openFocus")}
+            onClick={() => {
+              run(commands.openFocus());
+            }}
+          >
+            <Timer size={14} />
+          </IconButton>
+          <IconButton
+            size="sm"
             active={pinned}
             label={t("island.pinned")}
             onClick={() => send("click")}
@@ -89,7 +100,6 @@ export function ExpandedView() {
         {tab === "ai" && <AiPanel />}
         {tab === "system" && <SystemPanel />}
         {tab === "shelf" && <ShelfPanel />}
-        {tab === "focus" && <FocusPanel />}
         {tab === "clipboard" && <ClipboardPanel />}
         {tab === "notes" && <ScratchpadPanel />}
       </div>

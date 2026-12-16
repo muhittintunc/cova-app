@@ -79,6 +79,9 @@ pub struct FocusFinished {
     pub next: FocusPhase,
     /// Ayarlarda ses açıksa `true`.
     pub sound: bool,
+    /// Biten aşamanın tam süresi (ms). Odak istatistiği bununla tutulur.
+    #[ts(type = "number")]
+    pub duration_ms: u64,
 }
 
 /// Arayüzden gelen komutlar.
@@ -170,6 +173,7 @@ impl FocusTimer {
             return None;
         }
         let finished = self.phase;
+        let duration_ms = self.total_ms;
         let next = match finished {
             FocusPhase::Focus => {
                 self.completed_focus += 1;
@@ -186,6 +190,7 @@ impl FocusTimer {
             phase: finished,
             next,
             sound,
+            duration_ms,
         })
     }
 
@@ -236,7 +241,8 @@ mod tests {
             Some(FocusFinished {
                 phase: FocusPhase::Focus,
                 next: FocusPhase::Break,
-                sound: true
+                sound: true,
+                duration_ms: 25 * M,
             })
         );
         let s = t.state(late);

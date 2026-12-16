@@ -7,6 +7,7 @@ import type { BrightnessState } from "./bindings/BrightnessState";
 import type { ClipboardView } from "./bindings/ClipboardView";
 import type { CompactLayout } from "./bindings/CompactLayout";
 import type { FocusFinished } from "./bindings/FocusFinished";
+import type { FocusSession } from "./bindings/FocusSession";
 import type { FocusState } from "./bindings/FocusState";
 import type { HudEvent } from "./bindings/HudEvent";
 import type { IslandPlacement } from "./bindings/IslandPlacement";
@@ -57,6 +58,8 @@ export interface EventMap {
   "clipboard://skipped": { reason: SkipReason };
   "focus://state": FocusState;
   "focus://finished": FocusFinished;
+  /** Tamamlanan odak blokları (son 60 gün), her yeni kayıtta. */
+  "focus://history": FocusSession[];
   "scratchpad://state": { open: boolean };
   "scratchpad://shortcut": { shortcut: string; registered: boolean };
   // Faz 5

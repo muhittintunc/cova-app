@@ -1,14 +1,15 @@
-/** Raf, Odak, Pano ve Hızlı Not ayarları (§8.C, §8.E). */
+/**
+ * Raf, Pano ve Hızlı Not ayarları (§8.C, §8.E). Odak ayarları Odak Stüdyosu
+ * penceresindedir (§26).
+ */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FocusPreset } from "../../ipc/bindings/FocusPreset";
 import {
   Button,
   Card,
   ExeList,
   Row,
   SectionTitle,
-  Select,
   Slider,
   Toggle,
   useFeature,
@@ -38,70 +39,6 @@ export function ShelfSection() {
             step={10}
             format={(v) => `${String(v)} ms`}
             onCommit={(dwellMs) => void save({ shelf: { dwellMs } })}
-          />
-        </Row>
-      </Card>
-    </section>
-  );
-}
-
-export function FocusSection() {
-  const { t } = useTranslation();
-  const f = useStudio((s) => s.settings?.focus);
-  const save = useStudio((s) => s.save);
-  if (!f) return null;
-  const presets: { value: FocusPreset; label: string }[] = [
-    { value: "classic", label: t("focus.preset.classic", { focus: 25, rest: 5 }) },
-    { value: "long", label: t("focus.preset.long", { focus: 50, rest: 10 }) },
-    { value: "custom", label: t("focus.preset.custom") },
-  ];
-  return (
-    <section>
-      <SectionTitle>{t("studio.nav.focus")}</SectionTitle>
-      <Card>
-        <Row label={t("studio.focus.preset")}>
-          <Select
-            label={t("studio.focus.preset")}
-            value={f.preset}
-            options={presets}
-            onChange={(preset) => void save({ focus: { preset } })}
-          />
-        </Row>
-        {f.preset === "custom" && (
-          <>
-            <Row label={t("focus.customFocus")}>
-              <Slider
-                label={t("focus.customFocus")}
-                value={f.customFocusMin}
-                min={1}
-                max={180}
-                step={1}
-                format={(v) => String(v)}
-                onCommit={(customFocusMin) =>
-                  void save({ focus: { customFocusMin } })
-                }
-              />
-            </Row>
-            <Row label={t("focus.customBreak")}>
-              <Slider
-                label={t("focus.customBreak")}
-                value={f.customBreakMin}
-                min={1}
-                max={180}
-                step={1}
-                format={(v) => String(v)}
-                onCommit={(customBreakMin) =>
-                  void save({ focus: { customBreakMin } })
-                }
-              />
-            </Row>
-          </>
-        )}
-        <Row label={t("studio.focus.sound")}>
-          <Toggle
-            label={t("studio.focus.sound")}
-            checked={f.sound}
-            onChange={(sound) => void save({ focus: { sound } })}
           />
         </Row>
       </Card>

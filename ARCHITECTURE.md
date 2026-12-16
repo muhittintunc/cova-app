@@ -1327,3 +1327,48 @@ Bu güncelleme modüllere dokunmadan yerleşimi, kabuk geometrisini, taşınabil
 - Gerçek Windows'ta denenmedi: görev çubuğu otomatik gizliyken ve görev çubuğu üstte/yanda iken çalışma alanı, sürüklemenin akıcılığı, çoklu monitörde DPI değişimi, yeni ikonların tepside ve Başlat'ta görünüşü.
 
 Elle test listesi: `docs/magara-windows-checklist.md`.
+
+---
+
+## 26. Tasarım güncellemesi: kenardan bakan yaratık ve Odak Stüdyosu (16 Aralık 2026)
+
+Bu bölüm §25'in kabuk biçimlerini ve logosunu değiştirir; yerleşim, yatay sürükleme ve mıknatıslar (§25.1–25.2) aynen geçerlidir.
+
+### 26.1 Kabuk ve gözler
+
+- Biçimler (`src/lib/motion.ts`): boşta **64×16** tam yarım elips (`arch = {rx: 32, ry: 16}`, taban 0), kompakt **200×26** (ortada gözler, iki yanda birer bilgi), açık 560×268 (değişmedi), bildirim 288×34. `cova-core/dock.rs::IDLE_HALF_WIDTH` 32'ye indi; kenarlardaki 12 px pay yeni genişliğe göre hesaplanır.
+- Boştaki kabartı temadan bağımsız simsiyahtır (`#040406`); kompakt ve açık görünüm temanın yüzeyini kullanır.
+- `src/components/island/Creature.tsx`:
+  - `CreatureEyes`: 44×16 birimlik SVG. Ton önceliği: Claude kırmızı (≥%95, `breathe`) > kehribar (≥%80) > müzik (`--tint-a`, albümün baskın rengi) > sakin (`#fff1d6`). Gözler 6–10 sn arası rastgele aralıkla 130 ms kırpılır; azaltılmış harekette kırpılmaz.
+  - Bakış: Rust'taki imleç döngüsü `PointerState.gaze` (`Gaze {x, y}`, her eksen −2..2) bildirir. `island.rs::gaze_toward` ağzın merkezinden 260 px içindeki imleci yatayda 70, dikeyde 45 px'lik adımlara çevirir; dışarıda `None`. Olay yalnızca yön adımı değişince gider. Yoklama hızı değişmedi (uzakta 250 ms).
+  - Gizlilik: mikrofon kırmızı (`#ef4444`), kamera yeşil nokta gözlerin yanındadır. `PrivacyDots`'un mikrofon rengi de kırmızıya çekildi.
+  - Odak: `ProgressBorder` (tüm kabuğun çevresindeki çizgi) kaldırıldı; ilerleme gözlerin çevresindeki ince yuvarlak köşeli halkadadır (`focus-ring`).
+  - `PeekEqualizer`: boşta müzik çalarken kabartının sağında 3 çubuklu mikro ses dalgası. Kompakt görünümde medya yuvası zaten ekolayzer gösterir.
+  - `CreaturePaws`: Rust `dragHover` bildirip ada raf sekmesiyle açılınca kabuğun iki yanında tabana oturan iki pati belirir (260 ms yaylı giriş).
+- Açık görünümde Odak sekmesi yoktur; sekmeler Medya, AI, Raf, Pano, Not, Sistem. Başlıktaki zamanlayıcı düğmesi Odak Stüdyosu'nu açar.
+
+### 26.2 Odak Stüdyosu
+
+- Ayrı pencere: `src-tauri/focus_window.rs`, etiket `focus`, adres `index.html#/focus` (`src/app/route.ts::windowFor`). İzinler `capabilities/focus.json`. Ayarlar penceresi gibi istek üzerine açılır, konumu `window-state` ile hatırlanır. Tepside "Odak Stüdyosu…" öğesi vardır; Ayarlar'daki `focus` rotası bu pencereye yönlendirilir (Ayarlar'da Odak bölümü kaldırıldı).
+- İçerik (`src/focus/FocusApp.tsx`): zamanlayıcı kartı (`FocusPanel`; 25/5, 50/10, özel), "Bu oturum" görev etiketi, "Odak sırasında Rahatsız Etmeyin" ve istatistik (bugün, bu hafta; son 7 günün tek renkli çubuk grafiği, çubuk başına ipucu ve ekran okuyucu tablosu; bu haftanın en çok çalışılan 3 etiketi).
+- Geçmiş: `cova-core/focus_log.rs` (saf; okuma bozuk kayıtları atlar, 60 günden eskileri ve 2000'i aşanları budar). `FocusFinished.durationMs` eklendi; odak bloğu bitince `productivity.rs::record_focus` bloğu etiketiyle `focus-history.json`'a atomik yazar ve `focus://history` yayar. Komut: `focus_history`. Gün/hafta sınırları arayüzde yerel saate göre hesaplanır (`src/focus/stats.ts`, hafta pazartesi başlar).
+- **Rahatsız Etmeyin, plandan sapma:** Windows'un Rahatsız Etmeyin modunu açıp kapatan belgelenmiş bir API yoktur. `Windows.UI.Shell.FocusSessionManager` yalnızca Insider derlemelerinde (10.0.23504+) vardır ve `TryStartFocusSession`/`DeactivateFocus` "Limited Access Feature"dır; belgelenmemiş WNF çağrıları kullanılmadı. Bu yüzden `focus.quietDuringFocus` açıkken odak bloğu sürerken Cova'nın kendi bildirim kapsülleri susar (odak/mola bitişi hariç), Stüdyo da `focus_open_dnd_settings` ile `ms-settings:notifications` sayfasını açar.
+
+### 26.3 Ayar şeması v8
+
+- `focus.taskLabel` (tek satır, en çok 80 karakter; `sanitized` kırpar), `focus.quietDuringFocus` (`false`), `license.autoLocked` (`Feature[]`).
+- **Tutarsızlık düzeltmesi (pano/raf):** Free sürüm ilk açılışta `enforce` ile panoyu ve rafı kapatıp diske `false` yazıyordu; Pro açılınca da kapalı kalıyorlardı, yani `clipboard.enabled` varsayılanı fiilen `false` oluyordu. Artık `license::remember_auto_locked` yetki yüzünden kapatılan ve varsayılanı açık olan özellikleri (`RESTORABLE` = Drop Shelf, Akıllı Pano) `autoLocked` listesine yazar; `restore_auto_locked` yetki geri gelince (açılışta veya `license::refresh`) yalnızca bunları açar. Köprü ve Admin API asla kendiliğinden açılmaz; kullanıcının Pro'dayken kendi kapattığı pano kapalı kalır.
+- Göç `v7_to_v8`: eksik alanları ekler; Pro izi taşımayan (`devUnlock` kapalı, `keyHint` yok) bir dosyada kapalı duran pano/raf otomatik kilitlenmiş sayılır (Free kullanıcı bunları hiç açamazdı). `general.dockEdge` hiç yazılmamışsa `bottom` olur.
+- Varsayılanlar testle sabitlendi (`schema.rs::documented_defaults`): `dockEdge = bottom`, `horizontalOffset = 0.5`, `clipboard.enabled = true`, Hızlı Not `Alt+Shift+N`.
+- Sihirbaz: "İlk dosyanı yuvaya sürükle" adımı (kısayollardan sonra). Adım açıkken rafa yeni gelen ilk öğeyi `shelf://items` ile yakalar; Pro'da "Örnek bir not bırak" düğmesi de vardır, Free'de Drop Shelf'in Pro olduğunu söyler.
+
+### 26.4 Logo
+
+- `CovaLogo` (tek varyant): görev çubuğu çizgisi üzerinde koyu kemer (`LOGO_ARCH`), üst kenarında eğime göre döndürülmüş iki pati (`LOGO_PAWS`), arkasında kehribar ışık olan iki çekik göz ve dikey göz bebekleri (`LOGO_EYES`). `variant="eyes"` kaldırıldı (adanın gözleri artık `CreatureEyes`).
+- `scripts/make-icons.py` aynı geometriyi çizer: uygulama ikonu gece karosu üzerinde; tepsi ikonu koyu gövde, açık kontur ve parlak gözlerle açık/koyu görev çubuğunda okunur. Tüm `src-tauri/icons/` dosyaları ve uzantı ikonları yeniden üretildi.
+
+### 26.5 Doğrulanmamış noktalar
+
+- Gerçek Windows'ta denenmedi: 64×16 kabartının görev çubuğu çizgisiyle hizası (özellikle %125/%150 ölçekte yarım piksel), göz bebeği takibinin akıcılığı (uzakta 4 Hz yoklama), patilerin OLE sürüklemesi sırasında görünmesi, Odak Stüdyosu penceresinin konum hatırlaması, `ms-settings:notifications` bağlantısı, yeni ikonların tepside ve Başlat'ta görünüşü.
+
+Elle test listesi: `docs/yaratik-windows-checklist.md`.

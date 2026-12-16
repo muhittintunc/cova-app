@@ -44,11 +44,18 @@ describe("ada geometrisi", () => {
     expect(frameSize(0.8).width).toBeCloseTo(WINDOW_WIDTH / 0.8);
   });
 
-  it("boşta minik mağara: ~108×24, kompakt en fazla iki bilgiye yetecek kadar", () => {
-    expect(SHAPES.idle.width).toBeGreaterThanOrEqual(96);
-    expect(SHAPES.idle.width).toBeLessThanOrEqual(120);
-    expect(SHAPES.idle.height).toBeGreaterThanOrEqual(22);
-    expect(SHAPES.idle.height).toBeLessThanOrEqual(26);
+  it("boşta kenardan bakan yaratık: ~64×16 yarım elips, kompakt iki bilgiye yetecek kadar", () => {
+    expect(SHAPES.idle.width).toBeGreaterThanOrEqual(56);
+    expect(SHAPES.idle.width).toBeLessThanOrEqual(72);
+    expect(SHAPES.idle.height).toBeGreaterThanOrEqual(14);
+    expect(SHAPES.idle.height).toBeLessThanOrEqual(18);
+    // Kemer tam yarım elipstir: yatay yarıçap yarı genişlik, dikey yükseklik.
+    expect(SHAPES.idle.arch).toEqual({
+      rx: SHAPES.idle.width / 2,
+      ry: SHAPES.idle.height,
+    });
+    // Rust tarafındaki bekleme yarı genişliğiyle aynı (cova-core/dock.rs).
+    expect(SHAPES.idle.width / 2).toBe(32);
     expect(SHAPES.compact.width).toBeGreaterThan(SHAPES.idle.width);
     expect(SHAPES.expanded.height).toBeLessThan(WINDOW_HEIGHT);
   });
@@ -80,7 +87,7 @@ describe("ada geometrisi", () => {
   it("tıklama bölgesi ölçekle birlikte büyür ve pencereye sığar", () => {
     const w = windowWidthFor(1.4);
     const r = hitRegion(SHAPES.expanded, 1.4, at(w / 2));
-    expect(r.width).toBeCloseTo(560 * 1.4);
+    expect(r.width).toBeCloseTo(SHAPES.expanded.width * 1.4);
     expect(r.x).toBeCloseTo((w - r.width) / 2);
     expect(r.y + r.height).toBeCloseTo(windowHeightFor(1.4));
   });
@@ -96,7 +103,7 @@ describe("ada geometrisi", () => {
     expect(bottom.tl.rx).toBeGreaterThan(bottom.bl.rx);
     const top = cornersFor(SHAPES.idle, "top");
     expect(top.bl.ry).toBeGreaterThan(top.tl.ry);
-    expect(borderRadiusCss(bottom)).toBe("54px 54px 3px 3px / 24px 24px 3px 3px");
+    expect(borderRadiusCss(bottom)).toBe("32px 32px 0px 0px / 16px 16px 0px 0px");
   });
 
   it("bildirim ve otomatik gizleme biçimleri", () => {

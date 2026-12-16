@@ -6,6 +6,7 @@ mod autostart;
 mod bridge;
 mod commands;
 mod error;
+mod focus_window;
 mod i18n;
 mod license;
 mod productivity;
@@ -134,8 +135,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         tracing::warn!("kasadaki lisans anahtarı geçersiz: {e}");
     }
     let locked = cova_core::license::enforce(&mut settings, &entitlements);
-    if !locked.is_empty() {
-        tracing::info!(?locked, "Pro özellikleri ücretsiz sürümde kapatıldı");
+    // Free'de kendiliğinden kapatılan pano/raf hatırlanır; Pro'da geri açılır.
+    cova_core::license::remember_auto_locked(&mut settings, &locked);
+    let restored = cova_core::license::restore_auto_locked(&mut settings, &entitlements);
+    if !locked.is_empty() || restored {
+        tracing::info!(?locked, restored, "ayarlar yetkiye uyduruldu");
         if let Err(e) = store.save(&settings) {
             tracing::warn!("ayarlar kaydedilemedi: {e}");
         }
@@ -286,6 +290,7 @@ pub fn run() {
             commands::app::app_info,
             commands::app::dev_set_mock_scenario,
             commands::studio::settings_open_window,
+            commands::studio::focus_open_window,
             commands::studio::onboarding_finish,
             commands::studio::app_set_autostart,
             commands::studio::app_autostart_state,
@@ -322,6 +327,8 @@ pub fn run() {
             productivity::shelf_start_drag_out,
             productivity::focus_state,
             productivity::focus_command,
+            productivity::focus_history,
+            productivity::focus_open_dnd_settings,
             productivity::clipboard_list,
             productivity::clipboard_pin,
             productivity::clipboard_remove,

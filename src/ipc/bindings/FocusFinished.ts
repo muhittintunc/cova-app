@@ -17,4 +17,8 @@ next: FocusPhase,
 /**
  * Ayarlarda ses açıksa `true`.
  */
-sound: boolean, };
+sound: boolean, 
+/**
+ * Biten aşamanın tam süresi (ms). Odak istatistiği bununla tutulur.
+ */
+durationMs: number, };

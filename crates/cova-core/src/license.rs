@@ -294,6 +294,57 @@ pub fn enforce(s: &mut Settings, ent: &Entitlements) -> Vec<Feature> {
     hit
 }
 
+/// Varsayılanı açık olan ve yetki yüzünden kendiliğinden kapatılabilen özellikler.
+/// Bunlar `license.autoLocked` içinde hatırlanır ve Pro açılınca geri açılır.
+pub const RESTORABLE: [Feature; 2] = [Feature::DropShelf, Feature::ClipboardHistory];
+
+/// `enforce`'un kapattıklarından geri açılabilecek olanları `license.autoLocked`
+/// listesine ekler. Değişiklik olduysa `true` döner.
+pub fn remember_auto_locked(s: &mut Settings, hit: &[Feature]) -> bool {
+    let mut changed = false;
+    for f in hit {
+        if RESTORABLE.contains(f) && !s.license.auto_locked.contains(f) {
+            s.license.auto_locked.push(*f);
+            changed = true;
+        }
+    }
+    s.license.auto_locked.sort();
+    changed
+}
+
+/// Yetki artık izin veriyorsa otomatik kilitlenen özellikleri varsayılan hâline
+/// (açık) döndürür ve listeden siler. Değişiklik olduysa `true` döner.
+pub fn restore_auto_locked(s: &mut Settings, ent: &Entitlements) -> bool {
+    let before = s.license.auto_locked.len();
+    let restore: Vec<Feature> = s
+        .license
+        .auto_locked
+        .iter()
+        .copied()
+        .filter(|f| ent.has(*f))
+        .collect();
+    for f in &restore {
+        match f {
+            Feature::ClipboardHistory => {
+                s.clipboard.enabled = true;
+                set_module(s, ModuleId::Clipboard, true);
+            }
+            Feature::DropShelf => set_module(s, ModuleId::Shelf, true),
+            _ => {}
+        }
+    }
+    s.license.auto_locked.retain(|f| !restore.contains(f));
+    s.license.auto_locked.len() != before
+}
+
+fn set_module(s: &mut Settings, id: ModuleId, enabled: bool) {
+    for m in &mut s.modules {
+        if m.id == id {
+            m.enabled = enabled;
+        }
+    }
+}
+
 /// Bir anahtarın arayüzde gösterilecek kısa ipucu (son 4 karakter).
 #[must_use]
 pub fn key_hint(key: &str) -> String {
@@ -490,6 +541,47 @@ mod tests {
         let before = s.clone();
         assert!(enforce(&mut s, &resolve(true, true, None)).is_empty());
         assert_eq!(s, before);
+    }
+
+    /// Free ilk açılış pano/rafı kapatır; Pro açılınca yalnızca bunlar geri gelir.
+    #[test]
+    fn auto_locked_defaults_come_back_with_pro() {
+        let mut s = Settings::default();
+        let hit = enforce(&mut s, &Entitlements::free());
+        assert!(remember_auto_locked(&mut s, &hit));
+        assert!(!s.clipboard.enabled);
+        assert_eq!(
+            s.license.auto_locked,
+            vec![Feature::DropShelf, Feature::ClipboardHistory]
+        );
+        assert!(!remember_auto_locked(&mut s, &hit), "tekrar eklenmez");
+        // Free'de geri açılmaz.
+        assert!(!restore_auto_locked(&mut s, &Entitlements::free()));
+        let pro = resolve(true, true, None);
+        assert!(restore_auto_locked(&mut s, &pro));
+        assert!(s.clipboard.enabled);
+        assert!(s.license.auto_locked.is_empty());
+        assert!(
+            s.modules
+                .iter()
+                .filter(|m| matches!(m.id, ModuleId::Shelf | ModuleId::Clipboard))
+                .all(|m| m.enabled)
+        );
+        assert!(enforce(&mut s, &pro).is_empty());
+    }
+
+    #[test]
+    fn user_disabled_pro_features_stay_off() {
+        let mut s = Settings::default();
+        s.clipboard.enabled = false; // kullanıcı Pro'dayken kendisi kapattı
+        assert!(!restore_auto_locked(&mut s, &resolve(true, true, None)));
+        assert!(!s.clipboard.enabled);
+        // Köprü gibi port açan özellikler hiçbir zaman otomatik geri açılmaz.
+        let mut s = Settings::default();
+        s.bridge.enabled = true;
+        let hit = enforce(&mut s, &Entitlements::free());
+        remember_auto_locked(&mut s, &hit);
+        assert!(!s.license.auto_locked.contains(&Feature::AiBridge));
     }
 
     #[test]

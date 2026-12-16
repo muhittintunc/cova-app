@@ -20,6 +20,7 @@ import {
 import { type ComponentType, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setLanguage } from "../i18n";
+import { commands } from "../ipc/commands";
 import type { StudioRoute } from "../ipc/commands";
 import { describeError } from "../lib/errors";
 import { useDataStore } from "../stores/data";
@@ -32,7 +33,6 @@ import { LicenseSection } from "./sections/License";
 import { ModulesSection } from "./sections/Modules";
 import {
   ClipboardSection,
-  FocusSection,
   NotesSection,
   ShelfSection,
 } from "./sections/Productivity";
@@ -51,7 +51,6 @@ const NAV: Record<Exclude<StudioRoute, "onboarding">, [Icon, ComponentType]> =
     shelf: [Inbox, ShelfSection],
     system: [Monitor, SystemSection],
     fullscreen: [Maximize, FullscreenSection],
-    focus: [Timer, FocusSection],
     clipboard: [ClipboardList, ClipboardSection],
     notes: [NotebookPen, NotesSection],
     license: [KeyRound, LicenseSection],
@@ -162,6 +161,17 @@ export function SettingsApp() {
           <CovaLogo size={26} />
           <span className="text-sm font-semibold tracking-tight">Cova</span>
         </div>
+        {/* Odak artık kendi penceresidir (Odak Stüdyosu, §26). */}
+        <button
+          type="button"
+          onClick={() => {
+            void useStudio.getState().attempt(commands.openFocus());
+          }}
+          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm text-white/70 hover:bg-white/5"
+        >
+          <Timer size={15} aria-hidden />
+          {t("studio.nav.focusStudio")}
+        </button>
         {ROUTES.map((r) => {
           if (r === "onboarding") return null;
           const [Icon] = NAV[r];

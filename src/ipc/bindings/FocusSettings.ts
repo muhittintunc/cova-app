@@ -20,4 +20,14 @@ customBreakMin: number,
 /**
  * Süre dolunca kısa bir uyarı sesi çalınsın mı.
  */
-sound: boolean, };
+sound: boolean, 
+/**
+ * Şema v8: "Bu oturum" görev etiketi (Odak Stüdyosu); geçmişe yazılır.
+ */
+taskLabel: string, 
+/**
+ * Şema v8: odak bloğu sürerken Cova bildirimleri ve sesleri susar ("Rahatsız
+ * Etmeyin"). Windows'un kendi Rahatsız Etmeyin modu belgelenmiş bir API ile
+ * açılamadığı için Odak Stüdyosu onun ayar sayfasına da bağlantı verir.
+ */
+quietDuringFocus: boolean, };

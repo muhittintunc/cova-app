@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::model::{IslandMode, LogicalRect, PointerState};
+use crate::model::{GAZE_STEPS, Gaze, IslandMode, LogicalRect, PointerState};
 
 /// Durum makinesine giren olaylar.
 ///
@@ -127,6 +127,33 @@ impl IslandMachine {
 pub const DEFAULT_SHELF_DWELL_MS: u32 = 180;
 pub const MIN_SHELF_DWELL_MS: u32 = 120;
 pub const MAX_SHELF_DWELL_MS: u32 = 400;
+
+/// Gözlerin imleci izlediği uzaklık (ağzın merkezinden, mantıksal px).
+pub const GAZE_RADIUS: f64 = 260.0;
+/// Bir bakış adımına karşılık gelen yatay ve dikey uzaklık (mantıksal px).
+const GAZE_STEP_X: f64 = 70.0;
+const GAZE_STEP_Y: f64 = 45.0;
+
+/// İmlecin adanın merkezine göre yönünü kaba adımlara çevirir. İmleç
+/// `GAZE_RADIUS`'tan uzaktaysa gözler ortaya döner (`None`).
+pub fn gaze_toward(region: LogicalRect, x: f64, y: f64) -> Option<Gaze> {
+    let cx = region.x + region.width / 2.0;
+    let cy = region.y + region.height / 2.0;
+    let (dx, dy) = (x - cx, y - cy);
+    if !(dx.is_finite() && dy.is_finite()) || dx.hypot(dy) > GAZE_RADIUS {
+        return None;
+    }
+    let step = |d: f64, unit: f64| -> i8 {
+        let max = f64::from(GAZE_STEPS);
+        #[allow(clippy::cast_possible_truncation)]
+        let v = (d / unit).round().clamp(-max, max) as i8;
+        v
+    };
+    Some(Gaze {
+        x: step(dx, GAZE_STEP_X),
+        y: step(dy, GAZE_STEP_Y),
+    })
+}
 
 /// İmleç döngüsünün yoklama hızı.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -251,7 +278,12 @@ impl PointerTracker {
             false
         };
 
-        self.state = PointerState { inside, drag_hover };
+        let gaze = self.region.and_then(|r| gaze_toward(r, s.x, s.y));
+        self.state = PointerState {
+            inside,
+            drag_hover,
+            gaze,
+        };
         let near = self
             .region
             .map(|r| r.inflate(self.near_margin).contains(s.x, s.y))
@@ -398,6 +430,26 @@ mod tests {
         t.step(sample(10, 20.0, 400.0, true));
         let d = t.step(sample(400, 20.0, 400.0, true));
         assert!(!d.state.drag_hover);
+    }
+
+    #[test]
+    fn eyes_follow_a_nearby_cursor_only() {
+        let region = LogicalRect::new(348.0, 404.0, 64.0, 16.0); // merkez (380, 412)
+        assert_eq!(gaze_toward(region, 380.0, 412.0), Some(Gaze { x: 0, y: 0 }));
+        assert_eq!(gaze_toward(region, 450.0, 412.0), Some(Gaze { x: 1, y: 0 }));
+        assert_eq!(
+            gaze_toward(region, 200.0, 300.0),
+            Some(Gaze { x: -2, y: -2 }),
+            "adımlar sınırlanır"
+        );
+        assert_eq!(gaze_toward(region, 380.0, 0.0), None, "uzakta ortaya döner");
+        assert_eq!(gaze_toward(region, f64::NAN, 0.0), None);
+
+        let mut t = tracker();
+        let near = t.step(sample(0, 380.0, 60.0, false));
+        assert_eq!(near.state.gaze, Some(Gaze { x: 0, y: 1 }));
+        let far = t.step(sample(10, 10.0, 400.0, false));
+        assert_eq!(far.state.gaze, None);
     }
 
     #[test]

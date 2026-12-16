@@ -2,10 +2,11 @@
  * Hareket ve geometri sabitleri (ARCHITECTURE.md §9.2, §25). Boyutlar mantıksal
  * pikseldir ve `src-tauri/src/window.rs` ile `cova-core/src/dock.rs` ile uyumludur.
  *
- * 16 Aralık 2026 tasarım güncellemesi: ada varsayılan olarak ekranın altında,
- * görev çubuğunun hemen üstünde duran küçük bir "mağara girişi"dir. Üst köşeleri
- * yüksek yarıçaplı bir kemer, tabana oturan alt köşeleri neredeyse düzdür; açılırken
- * tabandan yukarı doğru büyür. Üst kenar seçilirse geometri aynalanır.
+ * 16 Aralık 2026 tasarım güncellemesi ("kenardan bakan yaratık", §26): ada
+ * görev çubuğunun üst çizgisine sıfır oturan, çizginin altından kafasını uzatan
+ * minik, simsiyah bir kabartıdır (boşta ~64×16 px). İçindeki karanlıktan iki göz
+ * bakar. Açılırken tabandan yukarı doğru büyür. Üst kenar seçilirse geometri
+ * aynalanır.
  */
 import type { Transition } from "motion/react";
 import type { DockEdge } from "../ipc/bindings/DockEdge";
@@ -39,19 +40,19 @@ export interface Shape {
 }
 
 export const SHAPES: Record<IslandMode, Shape> = {
-  // Bekleme: ~108×24 px'lik minik mağara girişi; yarım elips bir kubbe.
-  idle: { width: 108, height: 24, arch: { rx: 54, ry: 24 }, base: 3 },
-  // Compact: yatayda biraz genişler, en fazla 2 kısa bilgi taşır.
-  compact: { width: 256, height: 30, arch: { rx: 44, ry: 28 }, base: 4 },
-  expanded: { width: 560, height: 268, arch: { rx: 40, ry: 40 }, base: 6 },
+  // Bekleme: 64×16 px'lik yarım elips kabartı; çizgiden bakan iki göz.
+  idle: { width: 64, height: 16, arch: { rx: 32, ry: 16 }, base: 0 },
+  // Compact: ultra kompakt; ortada gözler, iki yanda en fazla birer kısa bilgi.
+  compact: { width: 200, height: 26, arch: { rx: 40, ry: 26 }, base: 2 },
+  expanded: { width: 560, height: 268, arch: { rx: 44, ry: 44 }, base: 4 },
 };
 
 /** Bildirim kapsülü compact'tan biraz geniştir. */
 export const NOTIFICATION_SHAPE: Shape = {
-  width: 320,
-  height: 40,
-  arch: { rx: 46, ry: 34 },
-  base: 4,
+  width: 288,
+  height: 34,
+  arch: { rx: 44, ry: 32 },
+  base: 3,
 };
 
 /** Otomatik gizleme: boştayken ada ince bir ışık çizgisine iner. */

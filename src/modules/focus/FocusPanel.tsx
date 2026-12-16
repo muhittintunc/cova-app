@@ -1,6 +1,7 @@
 /**
- * Odak/Pomodoro (§8.C). Zamanlayıcı Rust'ta döner (ada gizliyken de doğru kalır);
- * burası yalnızca durumu gösterir ve komut gönderir.
+ * Odak/Pomodoro (§8.C) zamanlayıcı kartı; Odak Stüdyosu penceresinde durur (§26).
+ * Zamanlayıcı Rust'ta döner (ada gizliyken de doğru kalır); burası yalnızca
+ * durumu gösterir ve komut gönderir.
  */
 import { Pause, Play, SkipForward, Square, Volume2, VolumeX } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -93,6 +94,15 @@ export function FocusPanel() {
         >
           {formatCountdown(shownMs)}
         </p>
+        {settings.taskLabel !== "" && (
+          <p
+            data-testid="focus-task"
+            className="max-w-full truncate text-[11px]"
+            title={settings.taskLabel}
+          >
+            {t("focus.session", { label: settings.taskLabel })}
+          </p>
+        )}
         <p className="text-muted text-[11px] tabular-nums">
           {idle
             ? t("focus.plan", { focus: focusMin, rest: breakMin })

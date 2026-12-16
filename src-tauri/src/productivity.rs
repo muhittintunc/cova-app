@@ -11,6 +11,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use cova_core::clipboard::{ClipHistory, ClipItem, ClipboardView, Decision, decide, parse_pinned};
+use cova_core::focus::FocusPhase;
+use cova_core::focus_log::{FocusLog, FocusSession, minutes_of};
 use cova_core::fsutil::write_atomic;
 use cova_core::license::Feature;
 use cova_core::model::NotificationKind;
@@ -32,6 +34,8 @@ use crate::window;
 
 /// Raftaki geçici parçaların dosya adı öneki (`cova-shelf-<id>.<uzantı>`).
 const SHELF_FILE_PREFIX: &str = "cova-shelf-";
+/// Odak geçmişi dosyası (ayar klasöründe).
+const FOCUS_LOG_FILE: &str = "focus-history.json";
 /// Hızlı Not kayıt gecikmesi.
 const SCRATCHPAD_DEBOUNCE: Duration = Duration::from_millis(500);
 /// Hızlı Not en fazla 1 MB.
@@ -52,6 +56,9 @@ pub struct Productivity {
     pins_path: PathBuf,
     pins_persisted: AtomicBool,
     pub focus: Arc<FocusEngine>,
+    /// Tamamlanan odak blokları (Odak Stüdyosu istatistikleri).
+    focus_log: Mutex<FocusLog>,
+    focus_log_path: PathBuf,
     scratch: Scratchpad,
 }
 
@@ -91,6 +98,8 @@ impl Productivity {
             pins_path: config_dir.join("clipboard-pins.bin"),
             pins_persisted: AtomicBool::new(false),
             focus: FocusEngine::new(settings.focus.clone()),
+            focus_log: Mutex::new(load_focus_log(&config_dir.join(FOCUS_LOG_FILE))),
+            focus_log_path: config_dir.join(FOCUS_LOG_FILE),
             scratch: Scratchpad {
                 path: config_dir.join("scratchpad.md"),
                 text: Mutex::new(None),
@@ -353,6 +362,9 @@ pub fn start(app: &AppHandle) {
                 match rx.recv().await {
                     Ok(FocusEvent::State(s)) => emit(&app, "focus://state", s),
                     Ok(FocusEvent::Finished(f)) => {
+                        if f.phase == FocusPhase::Focus {
+                            record_focus(&app, f.duration_ms);
+                        }
                         // 4 sn'lik kapsül Rust'taki bildirim hakeminden geçer; ses
                         // isteğe bağlıdır ve arayüzde çalınır.
                         app.state::<AppState>()
@@ -644,6 +656,74 @@ fn start_drag_out(_app: &AppHandle, _path: PathBuf) -> CmdResult<()> {
 }
 
 // ---------------------------------------------------------------- Pomodoro
+
+fn unix_now_s() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn load_focus_log(path: &Path) -> FocusLog {
+    match std::fs::read(path) {
+        Ok(bytes) => {
+            let mut log = FocusLog::parse(&bytes);
+            log.prune(unix_now_s());
+            log
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => FocusLog::default(),
+        Err(e) => {
+            tracing::warn!("odak geçmişi okunamadı: {}", e.kind());
+            FocusLog::default()
+        }
+    }
+}
+
+/// Biten odak bloğunu geçmişe yazar (görev etiketiyle) ve arayüze yayınlar.
+fn record_focus(app: &AppHandle, duration_ms: u64) {
+    let state = app.state::<AppState>();
+    let label = state.settings().focus.task_label;
+    let p = &state.productivity;
+    let (bytes, sessions) = {
+        let mut log = p.focus_log.lock();
+        log.record(
+            FocusSession {
+                ended_unix_s: unix_now_s(),
+                minutes: minutes_of(duration_ms),
+                label,
+            },
+            unix_now_s(),
+        );
+        (log.to_json(), log.sessions().to_vec())
+    };
+    if let Err(e) = write_atomic(&p.focus_log_path, &bytes) {
+        tracing::warn!("odak geçmişi yazılamadı: {}", e.kind());
+    }
+    emit(app, "focus://history", sessions);
+}
+
+#[tauri::command]
+pub fn focus_history(app: AppHandle) -> Vec<FocusSession> {
+    productivity(&app).focus_log.lock().sessions().to_vec()
+}
+
+/// Windows'un Rahatsız Etmeyin ayarını açar. Belgelenmiş bir API ile açılıp
+/// kapatılamadığı için (Odak oturumu API'si sınırlı erişimlidir) kullanıcı
+/// oradan tek tıkla açar.
+#[tauri::command]
+pub fn focus_open_dnd_settings() -> CmdResult<()> {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg("ms-settings:notifications")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| CommandError::Invalid(format!("ayar sayfası açılamadı: {e}")))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err(PlatformError::Unsupported("yalnızca Windows'ta").into())
+    }
+}
 
 #[tauri::command]
 pub fn focus_state(app: AppHandle) -> cova_core::focus::FocusState {

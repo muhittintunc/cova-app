@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { PrivacyDot } from "../../ipc/bindings/PrivacyDot";
 import { useDataStore } from "../../stores/data";
 
-/** Mikrofon (turuncu) ve kamera (yeşil) kullanım noktaları; her modda görünür. */
+/** Mikrofon (kırmızı) ve kamera (yeşil) kullanım noktaları; her modda görünür. */
 export function PrivacyDots({ dot }: { dot: PrivacyDot }) {
   const { t } = useTranslation();
   const privacy = useDataStore((s) => s.privacy);
@@ -24,7 +24,7 @@ export function PrivacyDots({ dot }: { dot: PrivacyDot }) {
           role="status"
           title={t("privacy.mic", { apps: privacy.micInUse.join(", ") })}
           aria-label={t("privacy.mic", { apps: privacy.micInUse.join(", ") })}
-          className="block h-1.5 w-1.5 rounded-full bg-[#f97316]"
+          className="block h-1.5 w-1.5 rounded-full bg-[#ef4444]"
         />
       )}
     </div>

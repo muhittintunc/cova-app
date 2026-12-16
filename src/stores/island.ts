@@ -102,7 +102,7 @@ interface IslandStore {
 export const useIslandStore = create<IslandStore>((set, get) => ({
   machine: initialMachine,
   layout: emptyLayout,
-  pointer: { inside: false, dragHover: false },
+  pointer: { inside: false, dragHover: false, gaze: null },
   placement: DEFAULT_PLACEMENT,
   send: (event) => {
     set({ machine: applyIslandEvent(get().machine, event) });

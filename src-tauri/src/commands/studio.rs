@@ -13,6 +13,12 @@ pub fn settings_open_window(app: AppHandle, route: Option<String>) -> CmdResult<
     crate::settings_window::open(&app, route.as_deref())
 }
 
+/// Odak Stüdyosu penceresini açar (ada, tepsi ve Ayarlar'dan).
+#[tauri::command]
+pub fn focus_open_window(app: AppHandle) -> CmdResult<()> {
+    crate::focus_window::open(&app)
+}
+
 /// Sihirbaz bitti: bir daha gösterilmez ve pencere kapanır.
 #[tauri::command]
 pub fn onboarding_finish(app: AppHandle) -> CmdResult<Settings> {

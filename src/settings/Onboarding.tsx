@@ -1,13 +1,17 @@
 /**
- * İlk açılış sihirbazı (§10): dil → tema → modüller → kısayollar → köprü → bitti.
+ * İlk açılış sihirbazı (§10): dil → tema → modüller → kısayollar → ilk dosya →
+ * köprü → bitti. "İlk dosya" adımı kullanıcıdan gerçek bir dosyayı ekranın
+ * altındaki Cova'ya sürüklemesini ister ve raf olayını (`shelf://items`) bekler.
  * Her seçim anında kaydedilir; "Atla" ve son adım sihirbazı bitirir, bir daha
  * gösterilmez (`onboarding.completed`). Ayarlar > Hakkında'dan yeniden açılabilir.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Language } from "../ipc/bindings/Language";
 import { commands } from "../ipc/commands";
-import { Button, Card, Row, Select, Toggle } from "./controls";
+import { subscribe } from "../ipc/events";
+import type { ShelfItem } from "../ipc/bindings/ShelfItem";
+import { Button, Card, Row, Select, Toggle, useFeature } from "./controls";
 import { toggleDevUnlock } from "./sections/License";
 import { ModuleList } from "./sections/Modules";
 import { ShortcutField } from "./sections/Productivity";
@@ -21,6 +25,7 @@ export const STEPS = [
   "theme",
   "modules",
   "shortcuts",
+  "drop",
   "bridge",
   "done",
 ] as const;
@@ -73,6 +78,78 @@ function ModulesStep() {
   );
 }
 
+/**
+ * Mini etkileşim: rafa ilk öğe gelene kadar bekler. Açılıştaki raf içeriği
+ * sayılmaz; yalnızca bu adım açıkken gelen yeni öğe "yakalandı" sayılır.
+ */
+export function DropStep() {
+  const { t } = useTranslation();
+  const allowed = useFeature("drop_shelf");
+  const attempt = useStudio((s) => s.attempt);
+  const [caught, setCaught] = useState<ShelfItem | null>(null);
+
+  useEffect(() => {
+    let known: Set<number> | null = null;
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    commands
+      .shelfList()
+      .then((items) => {
+        known = new Set(items.map((i) => i.id));
+      })
+      .catch(() => {
+        known = new Set();
+      });
+    subscribe("shelf://items", (items) => {
+      const fresh = items.find((i) => !(known?.has(i.id) ?? false));
+      if (fresh) setCaught(fresh);
+    })
+      .then((u) => {
+        if (cancelled) u();
+        else stop = u;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+
+  return (
+    <div data-testid="onboarding-drop" className="space-y-4">
+      <p className="text-sm text-white/70">{t("onboarding.drop.text")}</p>
+      <div
+        className={`studio-card flex items-center gap-4 rounded-xl px-4 py-4 ${
+          caught ? "border-[#86efac]/40" : ""
+        }`}
+      >
+        <svg width="64" height="28" viewBox="0 0 64 28" aria-hidden>
+          <path d="M0 28 C0 10 14 2 32 2 C50 2 64 10 64 28 Z" fill="#050507" />
+          <ellipse cx="26" cy="18" rx="2.6" ry={caught ? 1 : 3.2} fill="#fff1d6" />
+          <ellipse cx="38" cy="18" rx="2.6" ry={caught ? 1 : 3.2} fill="#fff1d6" />
+          <rect x="0" y="27" width="64" height="1" fill="rgb(255 255 255 / 0.2)" />
+        </svg>
+        <p role="status" aria-live="polite" className="flex-1 text-sm">
+          {caught
+            ? t("onboarding.drop.success", { name: caught.displayName })
+            : allowed
+              ? t("onboarding.drop.waiting")
+              : t("onboarding.drop.locked")}
+        </p>
+        {allowed && !caught && (
+          <Button
+            onClick={() => {
+              void attempt(commands.shelfAddText("Cova 👋"));
+            }}
+          >
+            {t("onboarding.drop.try")}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function StepBody({ step }: { step: Step }) {
   const { t } = useTranslation();
   switch (step) {
@@ -93,6 +170,8 @@ function StepBody({ step }: { step: Step }) {
           <ShortcutField />
         </div>
       );
+    case "drop":
+      return <DropStep />;
     case "bridge":
       return <p className="text-sm text-white/70">{t("onboarding.bridge.text")}</p>;
     case "done":

@@ -21,8 +21,9 @@ use crate::model::LogicalRect;
 use crate::settings::DockEdge;
 
 /// Bekleme hâlindeki adanın yarı genişliği (mantıksal px). Arayüzdeki
-/// `SHAPES.idle.width` ile aynı tutulmalıdır (`src/lib/motion.ts`).
-pub const IDLE_HALF_WIDTH: f64 = 54.0;
+/// `SHAPES.idle.width` ile aynı tutulmalıdır (`src/lib/motion.ts`). 16 Aralık 2026
+/// "kenardan bakan yaratık" tasarımı: boştaki ada ~64×16 px'lik bir kabartıdır.
+pub const IDLE_HALF_WIDTH: f64 = 32.0;
 /// Uçlarda adanın çalışma alanı kenarına bıraktığı boşluk (mantıksal px).
 pub const EDGE_PAD: f64 = 12.0;
 /// Sol, orta ve sağ mıknatıs noktaları.

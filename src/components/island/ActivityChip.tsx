@@ -6,7 +6,7 @@ import { Artwork, Equalizer } from "../../modules/media/Artwork";
 import { useDataStore } from "../../stores/data";
 import { Ring } from "../ui/Ring";
 
-/** Compact moddaki bir yuvanın içeriği (hakemin seçtiği aktivite). */
+/** Ultra kompakt moddaki bir yuvanın içeriği (hakemin seçtiği aktivite). */
 export function ActivityChip({
   activity,
   side,
@@ -22,7 +22,7 @@ export function ActivityChip({
   switch (activity.kind) {
     case "media_playing":
       return side === "leading" ? (
-        <Artwork media={media} size={24} radius={7} />
+        <Artwork media={media} size={18} radius={5} />
       ) : (
         <Equalizer playing={media?.status === "playing"} />
       );
@@ -30,11 +30,11 @@ export function ActivityChip({
       const pct =
         ai?.usages.find((u) => u.window === "session5h")?.usedPct ?? 0;
       return (
-        <div className="flex items-center gap-1.5 text-xs font-medium tabular-nums">
+        <div className="flex items-center gap-1 text-[11px] font-medium tabular-nums">
           <Ring
             value={pct}
-            size={20}
-            stroke={3}
+            size={16}
+            stroke={2.5}
             color={ALERT_COLOR[ai?.alert ?? "none"]}
             label={t("ai.session")}
           />
@@ -46,15 +46,15 @@ export function ActivityChip({
     }
     case "ai_active":
       return (
-        <div className="flex items-center gap-1 text-xs">
-          <Sparkles size={15} className="text-accent pulse" />
+        <div className="flex items-center gap-1 text-[11px]">
+          <Sparkles size={13} className="text-accent pulse" />
           <span className="text-muted">{t("compact.aiActive")}</span>
         </div>
       );
     case "cpu_high":
       return (
-        <div className="flex items-center gap-1 text-xs font-medium text-[#f5a524] tabular-nums">
-          <Cpu size={14} />
+        <div className="flex items-center gap-1 text-[11px] font-medium text-[#f5a524] tabular-nums">
+          <Cpu size={12} />
           <span>{t("compact.cpuHigh", { pct: Math.round(cpu) })}</span>
         </div>
       );

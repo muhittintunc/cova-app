@@ -11,6 +11,7 @@ pub mod clipboard;
 pub mod dock;
 pub mod error;
 pub mod focus;
+pub mod focus_log;
 pub mod fsutil;
 pub mod fullscreen;
 pub mod hud;

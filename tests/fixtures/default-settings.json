@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "general": {
     "language": "tr",
     "autostart": false,
@@ -80,7 +80,9 @@
     "preset": "classic",
     "customFocusMin": 30,
     "customBreakMin": 5,
-    "sound": true
+    "sound": true,
+    "taskLabel": "",
+    "quietDuringFocus": false
   },
   "clipboard": {
     "enabled": true,
@@ -98,7 +100,8 @@
   },
   "license": {
     "devUnlock": false,
-    "keyHint": null
+    "keyHint": null,
+    "autoLocked": []
   },
   "onboarding": {
     "completed": false

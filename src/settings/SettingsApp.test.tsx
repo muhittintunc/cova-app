@@ -237,12 +237,67 @@ describe("İlk açılış sihirbazı", () => {
   it("Atla ile hemen biter, Geri ile önceki adıma döner", async () => {
     await mount("#/onboarding");
     fireEvent.click(screen.getByRole("button", { name: "İleri" }));
-    expect(screen.getByText("Adım 2/7")).toBeTruthy();
+    expect(screen.getByText("Adım 2/8")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Geri" }));
-    expect(screen.getByText("Adım 1/7")).toBeTruthy();
+    expect(screen.getByText("Adım 1/8")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Atla" }));
     await waitFor(() => {
       expect(fake.called("onboarding_finish")).toHaveLength(1);
     });
+  });
+});
+
+describe("Odak Stüdyosu ve ilk dosya adımı (§26)", () => {
+  it("Ayarlar'da Odak bölümü yok; menüdeki bağlantı Odak Stüdyosu'nu açar", async () => {
+    expect(parseRoute("#/focus")).toBe("general");
+    await mount("#/general");
+    const link = screen.getByRole("button", { name: "Odak Stüdyosu" });
+    fireEvent.click(link);
+    await waitFor(() => {
+      expect(fake.called("focus_open_window")).toHaveLength(1);
+    });
+  });
+
+  it("ilk dosya adımı rafa yeni gelen öğeyi bekler ve yakaladığını söyler", async () => {
+    fake.reply("license_state", proLicense);
+    await mount("#/onboarding");
+    const drop = STEPS.indexOf("drop");
+    expect(drop).toBeGreaterThan(STEPS.indexOf("shortcuts"));
+    for (let i = 0; i < drop; i++) {
+      fireEvent.click(screen.getByRole("button", { name: "İleri" }));
+    }
+    expect(screen.getByRole("heading").textContent).toBe(
+      "İlk dosyanı yuvaya sürükle",
+    );
+    expect(await screen.findByText("Dosyanı bekliyorum…")).toBeTruthy();
+    await waitFor(() => {
+      expect(fake.called("shelf_list").length).toBeGreaterThan(0);
+    });
+    act(() => {
+      fake.emit("shelf://items", [
+        {
+          id: 7,
+          kind: "file",
+          displayName: "rapor.pdf",
+          path: "C:\\rapor.pdf",
+          owned: false,
+          preview: null,
+          sizeBytes: 10,
+          addedAtMs: 0,
+        },
+      ]);
+    });
+    expect(screen.getByRole("status").textContent).toBe(
+      'Yakaladı! "rapor.pdf" rafta.',
+    );
+  });
+
+  it("Free sürümde ilk dosya adımı Pro olduğunu söyler, örnek düğmesi yoktur", async () => {
+    await mount("#/onboarding");
+    for (let i = 0; i < STEPS.indexOf("drop"); i++) {
+      fireEvent.click(screen.getByRole("button", { name: "İleri" }));
+    }
+    expect(screen.getByRole("status").textContent).toContain("Pro");
+    expect(screen.queryByRole("button", { name: "Örnek bir not bırak" })).toBeNull();
   });
 });

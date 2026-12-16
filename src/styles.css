@@ -161,6 +161,51 @@ body,
   opacity: min(1, calc(var(--cave-glow-opacity) * 1.9));
 }
 
+/*
+ * "Kenardan bakan yaratık" (§26). Boştaki ada temadan bağımsız simsiyah bir
+ * kabartıdır; görev çubuğu çizgisinden yukarı yumuşakça yükselir. İçinden bakan
+ * gözler duruma göre renk alır (`--eye`) ve hafifçe parlar.
+ */
+.island-surface.cave[data-mode="idle"] {
+  background: #040406;
+  border-color: transparent;
+  box-shadow:
+    0 -3px 10px rgb(0 0 0 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+.island-surface.cave[data-mode="idle"] .cave-glow {
+  opacity: calc(var(--cave-glow-opacity) * 0.45);
+}
+
+.creature-eyes {
+  filter: drop-shadow(0 0 2px var(--eye)) drop-shadow(0 0 5px var(--eye));
+  transition: filter 400ms ease;
+}
+
+.creature-eye {
+  transition: transform 90ms ease-in-out;
+}
+
+.creature-pupil {
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.creature-paw {
+  animation: cova-paw-grab 260ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes cova-paw-grab {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
 /* Otomatik gizleme: ada ince bir ışık çizgisine iner. */
 .island-surface.cave[data-shape="line"] {
   background: linear-gradient(
@@ -287,17 +332,25 @@ body,
   animation: cova-breathe 2.4s ease-in-out infinite;
 }
 
+:root[data-reduced-motion="true"] .creature-eye,
+:root[data-reduced-motion="true"] .creature-pupil,
+:root[data-reduced-motion="true"] .creature-paw,
 :root[data-reduced-motion="true"] .eq-bar,
 :root[data-reduced-motion="true"] .pulse,
 :root[data-reduced-motion="true"] .breathe {
   animation: none;
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .creature-eye,
+  .creature-pupil,
+  .creature-paw,
   .eq-bar,
   .pulse,
   .breathe {
     animation: none;
+    transition: none;
   }
 }
 
@@ -338,7 +391,10 @@ input[type="range"].cova-range::-webkit-slider-thumb {
  */
 :root[data-window="settings"],
 :root[data-window="settings"] body,
-:root[data-window="settings"] #root {
+:root[data-window="settings"] #root,
+:root[data-window="focus"],
+:root[data-window="focus"] body,
+:root[data-window="focus"] #root {
   background: #111116;
   color: #f4f4f7;
   overflow: auto;
@@ -347,7 +403,10 @@ input[type="range"].cova-range::-webkit-slider-thumb {
 
 :root[data-window="settings"][data-theme="pure_oled"],
 :root[data-window="settings"][data-theme="pure_oled"] body,
-:root[data-window="settings"][data-theme="pure_oled"] #root {
+:root[data-window="settings"][data-theme="pure_oled"] #root,
+:root[data-window="focus"][data-theme="pure_oled"],
+:root[data-window="focus"][data-theme="pure_oled"] body,
+:root[data-window="focus"][data-theme="pure_oled"] #root {
   background: #000;
 }
 

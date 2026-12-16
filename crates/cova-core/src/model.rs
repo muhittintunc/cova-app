@@ -570,6 +570,21 @@ impl CompactLayout {
     }
 }
 
+/// Gözlerin bakış yönü: imleç adanın yakınındayken göz bebekleri ona döner.
+/// Her eksen `-GAZE_STEPS..=GAZE_STEPS` aralığında kaba adımlarla bildirilir; böylece
+/// imleç her kıpırdadığında değil, yalnızca yön değişince olay gider.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Gaze {
+    /// Negatif sol, pozitif sağ.
+    pub x: i8,
+    /// Negatif yukarı, pozitif aşağı.
+    pub y: i8,
+}
+
+/// Bakış yönünün her eksendeki en büyük adımı.
+pub const GAZE_STEPS: i8 = 2;
+
 /// İmleç döngüsünün arayüze bildirdiği durum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -577,6 +592,8 @@ impl CompactLayout {
 pub struct PointerState {
     pub inside: bool,
     pub drag_hover: bool,
+    /// İmleç yakındaysa gözlerin bakacağı yön; uzaktaysa `None` (gözler ortaya döner).
+    pub gaze: Option<Gaze>,
 }
 
 /// Mock senaryoları (geliştirici modu).

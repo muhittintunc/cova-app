@@ -1,20 +1,27 @@
 import type { CompactLayout } from "../../ipc/bindings/CompactLayout";
 import { useIslandStore } from "../../stores/island";
-import { CovaLogo } from "../ui/CovaLogo";
 import { ActivityChip } from "./ActivityChip";
-import { PrivacyDots } from "./PrivacyDots";
+import { CreatureEyes } from "./Creature";
 
-/** Compact: en fazla iki bilgi (sol ve sağ yuva), ortada gizlilik noktaları. */
+/**
+ * Compact (ultra kompakt): ortada yaratığın gözleri, iki yanda en fazla birer kısa
+ * bilgi (hakemin seçtiği aktiviteler). Gizlilik noktaları gözlerin yanındadır.
+ */
 export function CompactView({ layout }: { layout: CompactLayout }) {
+  const edge = useIslandStore((s) => s.placement.edge);
   return (
-    <div className="flex h-full w-full items-center justify-between gap-3 px-3">
-      <div className="flex min-w-0 items-center">
+    <div
+      className={`grid h-full w-full grid-cols-[1fr_auto_1fr] gap-1.5 px-3 ${
+        edge === "bottom" ? "items-end pb-0.5" : "items-start pt-0.5"
+      }`}
+    >
+      <div className="flex min-w-0 items-center self-center">
         {layout.leading && (
           <ActivityChip activity={layout.leading} side="leading" />
         )}
       </div>
-      <PrivacyDots dot={layout.privacy} />
-      <div className="flex min-w-0 items-center justify-end">
+      <CreatureEyes edge={edge} privacy={layout.privacy} />
+      <div className="flex min-w-0 items-center justify-end self-center">
         {layout.trailing && (
           <ActivityChip activity={layout.trailing} side="trailing" />
         )}
@@ -24,21 +31,18 @@ export function CompactView({ layout }: { layout: CompactLayout }) {
 }
 
 /**
- * Boşta: minik mağaranın ağzından bakan iki göz. Mikrofon/kamera açıksa noktalar
- * sağda görünür.
+ * Boşta: görev çubuğu çizgisinden bakan iki göz. Mikrofon açıkken gözün yanında
+ * minik kırmızı nokta.
  */
 export function IdleView({ layout }: { layout: CompactLayout }) {
-  const bottom = useIslandStore((s) => s.placement.edge) === "bottom";
+  const edge = useIslandStore((s) => s.placement.edge);
   return (
     <div
-      className={`relative flex h-full w-full justify-center px-3 ${
-        bottom ? "items-end pb-0.5" : "items-start pt-0.5"
+      className={`flex h-full w-full justify-center ${
+        edge === "bottom" ? "items-end" : "items-start"
       }`}
     >
-      <CovaLogo variant="eyes" size={12} />
-      <div className="absolute inset-y-0 right-3 flex items-center">
-        <PrivacyDots dot={layout.privacy} />
-      </div>
+      <CreatureEyes edge={edge} privacy={layout.privacy} />
     </div>
   );
 }

@@ -122,6 +122,7 @@ fn build_menu(
         s.general.reduced_motion,
         None::<&str>,
     )?;
+    let focus = MenuItem::with_id(app, "focus", tr("tray.focus"), true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", tr("tray.settings"), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", tr("tray.quit"), true, None::<&str>)?;
 
@@ -137,6 +138,7 @@ fn build_menu(
             &scenario,
             &reduced,
             &PredefinedMenuItem::separator(app)?,
+            &focus,
             &settings,
             &quit,
         ],
@@ -241,6 +243,11 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
         ("settings", None) => {
             if let Err(e) = crate::settings_window::open(app, None) {
                 tracing::warn!("ayarlar penceresi açılamadı: {e}");
+            }
+        }
+        ("focus", None) => {
+            if let Err(e) = crate::focus_window::open(app) {
+                tracing::warn!("odak penceresi açılamadı: {e}");
             }
         }
         ("quit", None) => app.exit(0),

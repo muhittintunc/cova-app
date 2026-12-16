@@ -11,7 +11,9 @@ use crate::CoreError;
 type Migration = fn(&mut Map<String, Value>);
 
 /// `MIGRATIONS[i]`, sürüm `i + 1`'den `i + 2`'ye geçirir.
-const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7];
+const MIGRATIONS: &[Migration] = &[
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8,
+];
 
 /// v1 → v2 (15 Aralık 2026 onayı):
 /// - `shelf.dwellMs` eklendi (180 ms sürükleme bekleme eşiği),
@@ -91,6 +93,65 @@ fn v6_to_v7(root: &mut Map<String, Value>) {
     if let Value::Object(g) = general {
         g.entry("dockEdge").or_insert(json!("bottom"));
         g.entry("horizontalOffset").or_insert(json!(0.5));
+    }
+}
+
+/// v7 → v8 (16 Aralık 2026, "kenardan bakan yaratık" ve Odak Stüdyosu):
+/// - `focus.taskLabel` ve `focus.quietDuringFocus` eklendi,
+/// - `license.autoLocked` eklendi.
+///
+/// Tutarsızlık düzeltmesi: Free sürüm ilk açılışta pano ve rafı yetki yüzünden
+/// kapatıp diske `false` yazıyordu; Pro açılınca da kapalı kalıyorlardı. Free
+/// kullanıcı bu ikisini kendisi hiç açamadığı için, Pro izi taşımayan bir dosyada
+/// kapalı duran pano/raf "otomatik kilitlenmiş" sayılır ve Pro açılınca geri gelir.
+/// `dockEdge` hiç yazılmamışsa alt kenar olur (v7 göçünü atlayan elle yazılmış
+/// dosyalar için).
+fn v7_to_v8(root: &mut Map<String, Value>) {
+    if let Some(Value::Object(g)) = root.get_mut("general") {
+        g.entry("dockEdge").or_insert(json!("bottom"));
+    }
+    let focus = root
+        .entry("focus")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(f) = focus {
+        f.entry("taskLabel").or_insert(json!(""));
+        f.entry("quietDuringFocus").or_insert(json!(false));
+    }
+
+    let license = root.get("license").and_then(Value::as_object);
+    let had_pro = license.is_some_and(|l| {
+        l.get("devUnlock").and_then(Value::as_bool) == Some(true)
+            || l.get("keyHint").is_some_and(|h| !h.is_null())
+    });
+    let mut auto_locked: Vec<Value> = Vec::new();
+    if !had_pro {
+        let clipboard_off = root
+            .get("clipboard")
+            .and_then(|c| c.get("enabled"))
+            .and_then(Value::as_bool)
+            == Some(false);
+        let module_off = |id: &str| {
+            root.get("modules")
+                .and_then(Value::as_array)
+                .is_some_and(|ms| {
+                    ms.iter().any(|m| {
+                        m.get("id").and_then(Value::as_str) == Some(id)
+                            && m.get("enabled").and_then(Value::as_bool) == Some(false)
+                    })
+                })
+        };
+        if module_off("shelf") {
+            auto_locked.push(json!("drop_shelf"));
+        }
+        if clipboard_off || module_off("clipboard") {
+            auto_locked.push(json!("clipboard_history"));
+        }
+    }
+    let license = root
+        .entry("license")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(l) = license {
+        l.entry("autoLocked").or_insert(Value::Array(auto_locked));
     }
 }
 
@@ -254,7 +315,7 @@ mod tests {
         }))
         .unwrap();
         assert!(migrated);
-        assert_eq!(v7["schemaVersion"], 7);
+        assert_eq!(v7["schemaVersion"], SCHEMA_VERSION);
         let s: Settings = serde_json::from_value(v7).unwrap();
         assert_eq!(s.general.dock_edge, DockEdge::Bottom);
         assert!((s.general.horizontal_offset - 0.5).abs() < f32::EPSILON);
@@ -271,6 +332,49 @@ mod tests {
         .unwrap();
         assert_eq!(v7["general"]["dockEdge"], "top");
         assert_eq!(v7["general"]["horizontalOffset"], 0.1);
+    }
+
+    #[test]
+    fn v7_free_install_marks_auto_locked_pro_defaults() {
+        let (v8, migrated) = migrate(json!({
+            "schemaVersion": 7,
+            "general": { "horizontalOffset": 0.2 },
+            "clipboard": { "enabled": false },
+            "modules": [
+                { "id": "shelf", "enabled": false, "priority": 3 },
+                { "id": "clipboard", "enabled": false, "priority": 5 }
+            ],
+            "license": { "devUnlock": false, "keyHint": null }
+        }))
+        .unwrap();
+        assert!(migrated);
+        assert_eq!(v8["general"]["dockEdge"], "bottom");
+        assert_eq!(
+            v8["license"]["autoLocked"],
+            json!(["drop_shelf", "clipboard_history"])
+        );
+        let s: Settings = serde_json::from_value(v8).unwrap();
+        assert_eq!(s.focus.task_label, "");
+        assert!(!s.focus.quiet_during_focus);
+        assert!((s.general.horizontal_offset - 0.2).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn v7_pro_user_choice_is_respected() {
+        let (v8, _) = migrate(json!({
+            "schemaVersion": 7,
+            "clipboard": { "enabled": false },
+            "license": { "devUnlock": true },
+            "focus": { "preset": "long" }
+        }))
+        .unwrap();
+        assert_eq!(
+            v8["license"]["autoLocked"],
+            json!([]),
+            "kullanıcı kendisi kapattı"
+        );
+        assert_eq!(v8["focus"]["preset"], "long");
+        assert_eq!(v8["focus"]["quietDuringFocus"], false);
     }
 
     #[test]

@@ -12,8 +12,10 @@ use crate::state::AppState;
 
 pub const LABEL: &str = "settings";
 
-/// Arayüzün tanıdığı rotalar; bilinmeyen bir değer genel bölüme düşer.
-const ROUTES: [&str; 13] = [
+/// Arayüzün tanıdığı rotalar; bilinmeyen bir değer genel bölüme düşer. `focus`
+/// artık Ayarlar'ın bir bölümü değil, ayrı Odak Stüdyosu penceresidir (`open`
+/// onu oraya yönlendirir).
+const ROUTES: [&str; 12] = [
     "general",
     "appearance",
     "modules",
@@ -21,7 +23,6 @@ const ROUTES: [&str; 13] = [
     "shelf",
     "system",
     "fullscreen",
-    "focus",
     "clipboard",
     "notes",
     "license",
@@ -44,6 +45,9 @@ pub fn window_state_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 
 /// Pencereyi açar veya öne getirip istenen bölüme götürür.
 pub fn open(app: &AppHandle, route: Option<&str>) -> CmdResult<()> {
+    if route == Some("focus") {
+        return crate::focus_window::open(app);
+    }
     let route = route_or_default(route);
     if let Some(win) = app.get_webview_window(LABEL) {
         win.emit("settings://navigate", route)?;
@@ -89,6 +93,11 @@ mod tests {
     #[test]
     fn unknown_routes_fall_back() {
         assert_eq!(route_or_default(Some("license")), "license");
+        assert_eq!(
+            route_or_default(Some("focus")),
+            "general",
+            "Odak Stüdyosu ayrı penceredir"
+        );
         assert_eq!(route_or_default(Some("../etc")), "general");
         assert_eq!(route_or_default(None), "general");
     }

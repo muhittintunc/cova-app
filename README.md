@@ -1,15 +1,16 @@
 # Cova
 
-Windows 11 için ekranın altında, görev çubuğunun hemen üstünde oturan minik bir
-"mağara" (cova: koy, küçük mağara girintisi). Medya, sistem durumu, Claude kullanım
-limitleri ve üretkenlik araçlarını (Drop Shelf, Pomodoro, akıllı pano, hızlı not)
-tek bir küçük, canlı yüzeyde toplar. Üzerine gelince tabandan yukarı doğru açılır;
-alt kenar boyunca sola ve sağa kaydırılabilir.
+Windows 11 için görev çubuğunun üst çizgisinden kafasını uzatan minik bir yaratık
+(cova: koy, küçük mağara girintisi). Boştayken yalnızca ~64×16 px'lik simsiyah bir
+kabartı ve içinden bakan iki gözdür. Medya, Claude kullanım limitleri ve hızlı
+araçları (Drop Shelf, akıllı pano, hızlı not) bu küçük, canlı yüzeyde toplar;
+Pomodoro kendi penceresinde, **Odak Stüdyosu**'ndadır. Üzerine gelince tabandan
+yukarı doğru açılır; görev çubuğu boyunca sola ve sağa kaydırılabilir.
 
 Tauri v2 (Rust) + React 19 + TypeScript + Tailwind v4 + Framer Motion ile yazılmıştır.
 Tasarım kararlarının tamamı [`ARCHITECTURE.md`](ARCHITECTURE.md) içindedir.
 
-> **Durum:** Faz 5 + alt kenar mağara tasarımı (v0.1.0). Kod Linux'ta mock platformla ve Windows CI'da
+> **Durum:** Faz 5 + "kenardan bakan yaratık" tasarımı ve Odak Stüdyosu (v0.1.0). Kod Linux'ta mock platformla ve Windows CI'da
 > derlenip test edilmiştir. Gerçek bir Windows masaüstünde elle denenmemiştir;
 > kontrol listeleri `docs/` altındadır.
 
@@ -43,7 +44,8 @@ hazır gelir).
 3. `.exe` dosyasını çalıştır. Kurulumlar şu an kod imzası taşımadığı için
    Windows SmartScreen "Tanınmayan uygulama" uyarısı gösterebilir:
    **Ek bilgi > Yine de çalıştır**.
-4. Cova açılınca ekranın üstünde ada belirir ve ilk açılış sihirbazı başlar.
+4. Cova açılınca ekranın altında, görev çubuğunun hemen üstünde belirir ve ilk
+   açılış sihirbazı başlar.
 
 Kaldırmak için: **Ayarlar > Uygulamalar > Cova > Kaldır**. Ayarlar
 `%APPDATA%\app.cova.desktop\`, önbellek `%LOCALAPPDATA%\Cova\` altında kalır;
@@ -74,21 +76,49 @@ bildirir ve AI panelinde bir uyarı görünür. O durumda
 
 ## İlk açılış ve ayarlar
 
-İlk açılışta sihirbaz sırayla dil, tema, modüller, hızlı not kısayolu ve tarayıcı
-köprüsünü sorar. **Atla** her an çıkar; sihirbaz **Ayarlar > Hakkında >
+İlk açılışta sihirbaz sırayla dil, tema, modüller ve hızlı not kısayolunu sorar,
+ardından "İlk dosyanı yuvaya sürükle" adımında bir dosyayı ekranın altındaki
+Cova'ya sürüklemeni bekler (Drop Shelf Pro'dur; Free'de adım bunu söyler ve
+atlanabilir), son olarak tarayıcı köprüsünü anlatır. **Atla** her an çıkar; sihirbaz **Ayarlar > Hakkında >
 İlk açılış sihirbazını yeniden aç** ile tekrar açılır.
 
 Ayarlar Stüdyosu tepsideki Cova simgesinden (**Ayarlar…**) açılır. Bölümler:
-Genel, Görünüm, Modüller, AI ve köprü, Raf, Sistem, Tam ekran, Odak, Pano, Hızlı
-not, Lisans, Hakkında. Her değişiklik anında kaydedilir.
+Genel, Görünüm, Modüller, AI ve köprü, Raf, Sistem, Tam ekran, Pano, Hızlı not,
+Lisans, Hakkında. Her değişiklik anında kaydedilir.
+
+### Yaratık
+
+- **Boşta:** görev çubuğu çizgisinden yükselen siyah kabartı ve sıcak kırık beyaz
+  iki göz. Gözler 6–10 saniyede bir kırpılır, imleç yaklaşınca ona bakar.
+- **Müzik çalarken:** gözler albüm kapağının baskın renginde parlar, kabartının
+  yanında 3 çubuklu mikro ses dalgası görünür.
+- **Claude kullanımı:** %80 üstünde gözler kehribar, %95 üstünde kırmızı ve nefes alır.
+- **Mikrofon açıkken:** gözün yanında minik kırmızı nokta (kamera: yeşil).
+- **Dosya sürüklenince:** kabartının iki yanında patiler belirir, yuva açılır ve
+  dosya rafa alınır.
+- **Odak sürerken:** gözlerin çevresinde ince bir ilerleme halkası döner.
+
+### Odak Stüdyosu
+
+Tepsiden (**Odak Stüdyosu…**), açık adadaki zamanlayıcı düğmesinden veya Ayarlar
+menüsünden açılan ayrı penceredir: 25/5, 50/10 ve özel süre, "Bu oturum" görev
+etiketi, bugünkü ve bu haftaki toplam, son 7 günün grafiği. **Odak sırasında
+Rahatsız Etmeyin** açıkken odak bloğu sürerken Cova'nın kendi bildirimleri ve
+sesleri susar (odağın bitiş bildirimi yine gelir). Windows'un kendi Rahatsız
+Etmeyin modu uygulamalarca belgelenmiş bir yolla açılamadığı için (Windows'un
+odak oturumu API'si sınırlı erişimlidir) Stüdyo, Windows bildirim ayarlarını
+tek tıkla açan bir bağlantı verir. Tamamlanan bloklar
+`%APPDATA%\app.cova.desktop\focus-history.json` dosyasında son 60 gün tutulur.
 
 ### Konum
 
 Cova varsayılan olarak ana monitörün alt kenarında, görev çubuğunun üstünde ve
-ortada durur. Taşımak için kemerin tepesindeki ince tutamaçtan tut (ya da
+ortada durur (ayar dosyasında `general.dockEdge: "bottom"`). Taşımak için
+kabartının tepesindeki ince tutamaçtan tut (ya da
 **Alt** basılıyken adanın herhangi bir yerinden) ve sola/sağa sürükle. Sol kenar,
 orta ve sağ kenarda hafifçe mıknatıslanır; aradaki her noktaya da bırakılabilir.
-Bırakılan konum kaydedilir ve bir sonraki açılışta aynı yerde başlar.
+Bırakılan konum `settings.json` içinde `general.horizontalOffset` (0 sol, 0,5 orta,
+1 sağ) olarak kaydedilir ve bir sonraki açılışta aynı yerde başlar.
 
 **Ayarlar > Genel**'den kenar (Alt / Üst) ve Sol / Orta / Sağ seçilebilir. Üst
 kenarda eski "üst boşluk" ayarı geçerlidir. **Boştayken ince ışık çizgisine in**
@@ -107,7 +137,7 @@ Varsayılan kısayollar:
 | Free | Pro |
 |---|---|
 | Medya (SMTC), ses/parlaklık HUD, gizlilik noktaları, batarya ve Bluetooth bildirimleri | Tarayıcı köprüsü (kesin kullanım) |
-| Pomodoro, Hızlı not | Anthropic Admin API |
+| Pomodoro (Odak Stüdyosu), Hızlı not | Anthropic Admin API |
 | 2 tema (Obsidian Dark, Pure OLED) | Drop Shelf, Akıllı pano |
 | Yerel Claude CLI'dan tahmini kullanım | Tüm temalar, monitör seçimi |
 
@@ -118,8 +148,10 @@ lisans ekranında "Owner/Dev" rozeti görünür. Satışa çıkacak derlemede bu
 `--features hide-dev-unlock` ile gizlenir.
 
 Kilit Rust tarafında uygulanır: kilitli bir özelliğin komutu `pro_required`
-hatasıyla reddedilir. Pro kapanınca Pro ayarları kapalı olarak kaydedilir; kilit
-yeniden açılınca kendiliğinden açılmazlar.
+hatasıyla reddedilir. Pro kapanınca Pro ayarları kapalı olarak kaydedilir. Pro
+yeniden açılınca yalnızca varsayılanı açık olup Free sürüm yüzünden kendiliğinden
+kapatılmış olanlar (akıllı pano, Drop Shelf) geri açılır; köprü gibi senin açtığın
+ya da kendin kapattığın ayarlar olduğu gibi kalır.
 
 ## Kaynaktan derleme
 
@@ -227,9 +259,9 @@ crates/
   cova-bridge/     127.0.0.1 WebSocket sunucusu (eşleştirme, belirteç, hız sınırı)
 src-tauri/         Tauri kabuğu: pencereler, komutlar, tepsi, lisans, güncelleyici
 src/               React arayüzü: ada (app/, components/, modules/) ve
-                   Ayarlar Stüdyosu (settings/)
+                   Ayarlar Stüdyosu (settings/), Odak Stüdyosu (focus/)
 extensions/cova-claude-bridge/   Manifest V3 uzantısı
-scripts/           measure-windows.ps1, dev-key.mjs, make-icons.py (mağara logosundan
+scripts/           measure-windows.ps1, dev-key.mjs, make-icons.py (yaratık logosundan
                    tüm ikonları üretir; Pillow gerekir)
 docs/              Faz faz Windows elle kontrol listeleri
 ```
