@@ -63,6 +63,17 @@ export async function startProductivity(): Promise<Unlisten> {
     subscribe("scratchpad://shortcut", (shortcut) => {
       p().patch({ shortcut });
     }),
+    // Global pano kısayolu: Rust klavye odağını zaten adaya verdi; sekme açılır
+    // ve arama kutusu odaklanır. Kapanırken sekme hâlâ panoysa ada küçülür.
+    subscribe("clipboard://open", ({ open }) => {
+      if (open) {
+        p().setTab("clipboard");
+        p().requestClipSearch();
+        expandPinned();
+      } else if (p().tab === "clipboard") {
+        useIslandStore.getState().send("dismiss");
+      }
+    }),
   ]);
 
   const [shelf, clipboard, focus] = await Promise.all([

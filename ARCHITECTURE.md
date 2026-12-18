@@ -1565,3 +1565,61 @@ Elle test listesi: `docs/asama2-windows-checklist.md`.
   dosya silindi.
 
 Elle test listesi: `docs/adim1-windows-checklist.md`.
+
+## 29. Adım 2/3: global kısayollar, akıllı pano ve ayar yedekleme (18 Aralık 2026)
+
+### 29.1 Global kısayollar
+
+- `cova-core::shortcut`: `ShortcutAction` (ada aç/kapat, pano, hızlı not, odak,
+  medya oynat/duraklat), varsayılanlar `Alt+Shift+Space / V / N / F / P`.
+- Şema **v10**: yeni `shortcuts { toggleIsland, clipboard, focus,
+  mediaPlayPause }` bölümü (`v9_to_v10` göçü). Hızlı Not kısayolu geriye uyum
+  için `scratchpad.shortcut`'ta kaldı.
+- Kurallar (`Settings::sanitized`): boş değer = kapalı; geçersiz yazım o işin
+  varsayılanına döner; aynı tuş iki işe verilirse öncelik sırasında
+  (not > ada > pano > odak > medya) ilki tutulur, sonrakiler kapanır.
+- `src-tauri/src/shortcuts.rs`: hepsi tek tutucudan kaydedilir; ayar değişince
+  yeniden kaydedilir; her kısayolun kayıt durumu `shortcuts_status` komutu ve
+  `shortcuts://status` olayıyla arayüze gider (başka bir uygulama tuşu tutuyorsa
+  "kaydedilemedi").
+- Ayarlar > **Kısayollar**: düzenle, Kapat, Varsayılan, kayıt durumu; çakışma
+  arayüzde engellenir. Hızlı Not bölümündeki eski alan da çalışmaya devam eder.
+- **Sapma:** kullanıcı medya için tuş vermedi; `Alt+Shift+P` seçildi.
+
+### 29.2 Akıllı Pano: arama ve dönüşümler
+
+- Arama kutusu (anlık, Türkçe büyük/küçük harf kurallarıyla; metin, önizleme,
+  dosya yolu ve kaynak uygulamada arar). `Alt+Shift+V` panoyu açıp kutuya odak
+  verir. Klavye odağı Hızlı Not ile aynı tutucudan alınır (`grab_keyboard` /
+  `release_keyboard`, iki kullanıcı sayılır); Esc önce sorguyu temizler, ikinci
+  Esc odağı önceki pencereye iade eder.
+- `release_keyboard` artık odağı yalnızca ada hâlâ öndeyse önceki pencereye
+  geri verir; kullanıcı bu arada başka bir uygulamaya tıkladıysa odak çekilmez.
+- `cova-core::text_transform`: düz metin (görünmez karakterleri, NBSP'yi, CRLF'yi
+  ve satır sonu boşluklarını temizler), JSON biçimlendir, BÜYÜK / küçük harf
+  (arayüz dili Türkçe ise i/İ, ı/I kuralıyla), boşluk temizleme.
+- `clipboard_copy_transformed`: sonuç panoya yazılır (geçmişe yeni öğe olarak
+  düşer), istenirse önceki pencereye yapıştırılır. Yalnızca metin öğelerinde;
+  JSON hatası içerik değil satır/sütun söyler.
+
+### 29.3 Ayar yedekleme
+
+- `cova-core::settings::backup`: `{format:"cova-settings", formatVersion:1,
+  appVersion, exportedAtUnix, settings}`. Dışa aktarımda `license` ve
+  `bridge.extensionId` yoktur; API anahtarları ve köprü belirteci zaten
+  ayarlarda değil, işletim sisteminin anahtarlığındadır.
+- İçe aktarma sırası: ≤ 1 MiB, JSON, biçim işareti, biçim sürümü, şema sürümü,
+  `migrate()` (eski yedekler göç eder, yenisi reddedilir), tipli doğrulama,
+  normalleştirme. Lisans ve eşleşme mevcut kurulumdan korunur.
+- Free sürümde Pro seçenekleri içeren yedek reddedilmez: o seçenekler Free
+  değerinde kalır ve arayüz hangilerinin kapalı kaldığını söyler.
+- Ayarlar > Genel > **Yedekleme** kartı: Dışa aktar (İndirilenler, yoksa
+  Masaüstü; Gezgin'de seçili gösterir) ve İçe aktar (dosya seçici).
+
+### 29.4 Doğrulama
+
+- Linux mock: v9 ayar dosyası v10'a göç etti; beş kısayol hatasız kaydedildi;
+  gerçek tuş basışıyla `Alt+Shift+V` panoyu açıp arama kutusuna odak verdi,
+  `Alt+Shift+Space` adayı gizleyip geri açtı.
+- Gerçek Windows'ta tuş çakışmaları, `SendInput` ile düz yapıştırma, odak iadesi
+  ve dosya seçici denenmedi. Elle test listesi: `docs/adim2-windows-checklist.md`.

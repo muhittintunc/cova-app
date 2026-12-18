@@ -5,7 +5,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::schema::SCHEMA_VERSION;
+use super::schema::{SCHEMA_VERSION, ShortcutSettings};
 use crate::CoreError;
 
 type Migration = fn(&mut Map<String, Value>);
@@ -15,7 +15,7 @@ const FROM_KEY: &str = "__migratedFrom";
 
 /// `MIGRATIONS[i]`, sürüm `i + 1`'den `i + 2`'ye geçirir.
 const MIGRATIONS: &[Migration] = &[
-    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
 ];
 
 /// v1 → v2 (15 Aralık 2026 onayı):
@@ -242,6 +242,24 @@ fn v4_to_v5(root: &mut Map<String, Value>) {
             for (k, v) in fresh {
                 existing.entry(k).or_insert(v);
             }
+        }
+    }
+}
+
+/// v9 → v10 (Adım 2/3): `shortcuts` bölümü eklendi (ada, pano, odak, medya).
+/// Hızlı Not'un kısayolu yerinde kalır; yeni varsayılan onunla çakışırsa
+/// `sanitized()` yeni olanı kapatır, kullanıcının seçimi korunur.
+fn v9_to_v10(root: &mut Map<String, Value>) {
+    let fresh = serde_json::to_value(ShortcutSettings::default())
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    let section = root
+        .entry("shortcuts")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(existing) = section {
+        for (k, v) in fresh {
+            existing.entry(k).or_insert(v);
         }
     }
 }
@@ -493,6 +511,25 @@ mod tests {
         let s: Settings = serde_json::from_value(v9).unwrap();
         assert_eq!(s.ai.plan, crate::ai::plan::ClaudePlan::Pro);
         assert_eq!(s.license.trial_started_at, None);
+    }
+
+    #[test]
+    fn v9_gets_shortcuts_and_keeps_user_scratchpad_key() {
+        let v9 = json!({
+            "schemaVersion": 9,
+            "scratchpad": { "shortcut": "Alt+Shift+V" },
+            "shortcuts": { "focus": "" }
+        });
+        let (v10, migrated) = migrate(v9).unwrap();
+        assert!(migrated);
+        assert_eq!(v10["schemaVersion"], 10);
+        assert_eq!(v10["shortcuts"]["toggleIsland"], "Alt+Shift+Space");
+        assert_eq!(v10["shortcuts"]["focus"], "", "var olan değer ezilmez");
+        let s: crate::settings::Settings = serde_json::from_value(v10).unwrap();
+        let s = s.sanitized();
+        assert_eq!(s.scratchpad.shortcut, "Alt+Shift+V");
+        assert_eq!(s.shortcuts.clipboard, "", "çakışan yeni varsayılan kapanır");
+        assert_eq!(s.shortcuts.media_play_pause, "Alt+Shift+P");
     }
 
     #[test]

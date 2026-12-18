@@ -14,7 +14,10 @@ import type { MediaCommand } from "./bindings/MediaCommand";
 import type { MockScenario } from "./bindings/MockScenario";
 import type { PairingInfo } from "./bindings/PairingInfo";
 import type { Settings } from "./bindings/Settings";
+import type { Feature } from "./bindings/Feature";
 import type { ShelfItem } from "./bindings/ShelfItem";
+import type { ShortcutStatus } from "./bindings/ShortcutStatus";
+import type { TextTransform } from "./bindings/TextTransform";
 import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { UsageHistoryView } from "./bindings/UsageHistoryView";
 import { transport } from "./transport";
@@ -43,6 +46,7 @@ export type StudioRoute =
   | "fullscreen"
   | "clipboard"
   | "notes"
+  | "shortcuts"
   | "license"
   | "about"
   | "onboarding";
@@ -57,6 +61,12 @@ type DeepPartial<T> = {
 
 const call = <T>(cmd: string, args?: Record<string, unknown>) =>
   transport().invoke<T>(cmd, args);
+
+/** `settings_import` sonucu: uygulanan ayarlar ve Free'ye çekilen Pro özellikleri. */
+export interface SettingsImportResult {
+  settings: Settings;
+  lockedFeatures: Feature[];
+}
 
 export const commands = {
   appInfo: () => call<AppInfo>("app_info"),
@@ -99,6 +109,11 @@ export const commands = {
   /** Adım 1/3: maskelenmiş ayarlar + son günlükler; kaydedilen yolu döner. */
   diagExportBundle: () => call<string>("diag_export_bundle"),
   diagOpenFeedback: () => call<null>("diag_open_feedback"),
+  /** Gizli alanlar çıkarılmış JSON yedeği yazar; dosyanın yolunu döner. */
+  settingsExport: () => call<string>("settings_export"),
+  settingsImport: (text: string) =>
+    call<SettingsImportResult>("settings_import", { text }),
+  shortcutsStatus: () => call<ShortcutStatus[]>("shortcuts_status"),
 
   // Faz 3: tarayıcı köprüsü (§9)
   bridgeStatus: () => call<BridgeStatus>("bridge_status"),
@@ -135,6 +150,10 @@ export const commands = {
   clipboardClear: () => call<ClipboardView>("clipboard_clear"),
   clipboardCopy: (id: number) => call<null>("clipboard_copy", { id }),
   clipboardPaste: (id: number) => call<null>("clipboard_paste", { id }),
+  clipboardTransform: (id: number, transform: TextTransform, paste: boolean) =>
+    call<null>("clipboard_copy_transformed", { id, transform, paste }),
+  clipboardSearchFocus: () => call<null>("clipboard_search_focus"),
+  clipboardSearchBlur: () => call<null>("clipboard_search_blur"),
 
   // Faz 4: Hızlı Not (§7.6)
   scratchpadLoad: () => call<string>("scratchpad_load"),

@@ -22,6 +22,7 @@ export const ROUTES: readonly StudioRoute[] = [
   "fullscreen",
   "clipboard",
   "notes",
+  "shortcuts",
   "license",
   "about",
 ];

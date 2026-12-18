@@ -290,7 +290,22 @@
     },
     "freeLimit_one": "Free: up to {{count}} item",
     "freeLimit_other": "Free: up to {{count}} items",
-    "pinLocked": "Free pin limit reached"
+    "pinLocked": "Free pin limit reached",
+    "search": "Search clipboard",
+    "searchPlaceholder": "Search… (Esc clears)",
+    "searchClear": "Clear search",
+    "noMatch": "No items match your search",
+    "transform": {
+      "toggle": "Text transforms",
+      "plainCopy": "Copy as plain",
+      "plainPaste": "Paste as plain",
+      "json": "Format JSON",
+      "upper": "UPPERCASE",
+      "lower": "lowercase",
+      "collapse": "Clean up spaces",
+      "copied": "Transformed and copied",
+      "pasted": "Transformed and pasted"
+    }
   },
   "notes": {
     "title": "Quick Note",
@@ -312,6 +327,7 @@
       "fullscreen": "Fullscreen",
       "clipboard": "Clipboard",
       "notes": "Quick note",
+      "shortcuts": "Shortcuts",
       "license": "License",
       "about": "About",
       "focusStudio": "Focus Studio"
@@ -345,7 +361,17 @@
       "posCenter": "Center",
       "posRight": "Right",
       "posCustom": "Custom ({{pct}}%)",
-      "positionHint": "You can slide the island along the edge by its thin handle on top, or with Alt + drag."
+      "positionHint": "You can slide the island along the edge by its thin handle on top, or with Alt + drag.",
+      "backup": {
+        "title": "Backup",
+        "hint": "Save your settings as a JSON file or restore them from a backup. The license, browser pairing and API keys are never included.",
+        "export": "Export",
+        "import": "Import",
+        "exported": "Backup saved: {{path}}",
+        "imported": "Settings restored from the backup.",
+        "importedLocked": "Settings restored. These Pro features stayed off on the Free plan: {{features}}.",
+        "tooLarge": "That file is too large; pick a Cova settings backup."
+      }
     },
     "appearance": {
       "theme": "Theme",
@@ -390,6 +416,27 @@
       "shortcutHint": "Example: Alt+Shift+N. Saved as soon as you apply it.",
       "invalid": "That shortcut isn't valid.",
       "apply": "Apply"
+    },
+    "shortcuts": {
+      "hint": "These keys work in every app, even when Cova is in the background. Example: Alt+Shift+V. An empty shortcut is off.",
+      "action": {
+        "toggle_island": "Show / hide island",
+        "clipboard": "Smart Clipboard",
+        "scratchpad": "Quick Note",
+        "focus": "Focus Studio",
+        "media_play_pause": "Media play / pause"
+      },
+      "state": {
+        "on": "Active",
+        "off": "Off",
+        "failed": "Couldn't register: another app may be using this key",
+        "unknown": "Reading status…"
+      },
+      "offPlaceholder": "Off",
+      "disable": "Turn off",
+      "reset": "Default",
+      "invalid": "The shortcut was invalid and went back to the default ({{value}}).",
+      "conflict": "This key is already used for “{{action}}”."
     },
     "about": {
       "version": "Version {{version}}",

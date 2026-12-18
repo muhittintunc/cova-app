@@ -13,10 +13,14 @@ use crate::fullscreen::{BorderlessMode, normalize_exe};
 use crate::island::{DEFAULT_SHELF_DWELL_MS, MAX_SHELF_DWELL_MS, MIN_SHELF_DWELL_MS};
 use crate::license::Feature;
 use crate::model::{HudMode, MockScenario, ModuleId};
-use crate::shortcut::{DEFAULT_SCRATCHPAD_SHORTCUT, normalize_shortcut};
+use crate::shortcut::{
+    DEFAULT_CLIPBOARD_SHORTCUT, DEFAULT_FOCUS_SHORTCUT, DEFAULT_MEDIA_SHORTCUT,
+    DEFAULT_SCRATCHPAD_SHORTCUT, DEFAULT_TOGGLE_ISLAND_SHORTCUT, ShortcutAction,
+    disable_duplicates, sanitize_shortcut,
+};
 
 /// Güncel şema sürümü. Değiştirirken `migrate.rs` içine bir göç ekleyin.
-pub const SCHEMA_VERSION: u32 = 9;
+pub const SCHEMA_VERSION: u32 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -323,6 +327,29 @@ impl Default for ScratchpadSettings {
     }
 }
 
+/// Global kısayollar (şema v10, Adım 2/3). Hızlı Not'un kısayolu geriye dönük
+/// uyum için `scratchpad.shortcut` alanında kalır. Boş metin: kısayol kapalı.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(default, rename_all = "camelCase")]
+#[ts(export)]
+pub struct ShortcutSettings {
+    pub toggle_island: String,
+    pub clipboard: String,
+    pub focus: String,
+    pub media_play_pause: String,
+}
+
+impl Default for ShortcutSettings {
+    fn default() -> Self {
+        Self {
+            toggle_island: DEFAULT_TOGGLE_ISLAND_SHORTCUT.to_owned(),
+            clipboard: DEFAULT_CLIPBOARD_SHORTCUT.to_owned(),
+            focus: DEFAULT_FOCUS_SHORTCUT.to_owned(),
+            media_play_pause: DEFAULT_MEDIA_SHORTCUT.to_owned(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export)]
@@ -404,6 +431,7 @@ pub struct Settings {
     pub focus: FocusSettings,
     pub clipboard: ClipboardSettings,
     pub scratchpad: ScratchpadSettings,
+    pub shortcuts: ShortcutSettings,
     pub license: LicenseSettings,
     pub onboarding: OnboardingSettings,
     pub updates: UpdateSettings,
@@ -425,6 +453,7 @@ impl Default for Settings {
             focus: FocusSettings::default(),
             clipboard: ClipboardSettings::default(),
             scratchpad: ScratchpadSettings::default(),
+            shortcuts: ShortcutSettings::default(),
             license: LicenseSettings::default(),
             onboarding: OnboardingSettings::default(),
             updates: UpdateSettings::default(),
@@ -438,6 +467,37 @@ fn finite_or(v: f32, fallback: f32) -> f32 {
 }
 
 impl Settings {
+    /// Bir eylemin kısayol alanı (Hızlı Not'unki `scratchpad` bölümündedir).
+    pub fn shortcut_slot(&mut self, action: ShortcutAction) -> &mut String {
+        match action {
+            ShortcutAction::ToggleIsland => &mut self.shortcuts.toggle_island,
+            ShortcutAction::Clipboard => &mut self.shortcuts.clipboard,
+            ShortcutAction::Scratchpad => &mut self.scratchpad.shortcut,
+            ShortcutAction::Focus => &mut self.shortcuts.focus,
+            ShortcutAction::MediaPlayPause => &mut self.shortcuts.media_play_pause,
+        }
+    }
+
+    /// Bir eylemin kısayolu; boşsa kapalıdır.
+    pub fn shortcut_for(&self, action: ShortcutAction) -> &str {
+        match action {
+            ShortcutAction::ToggleIsland => &self.shortcuts.toggle_island,
+            ShortcutAction::Clipboard => &self.shortcuts.clipboard,
+            ShortcutAction::Scratchpad => &self.scratchpad.shortcut,
+            ShortcutAction::Focus => &self.shortcuts.focus,
+            ShortcutAction::MediaPlayPause => &self.shortcuts.media_play_pause,
+        }
+    }
+
+    /// Açık (boş olmayan) kısayollar, ayarlar ekranı sırasıyla.
+    pub fn shortcut_bindings(&self) -> Vec<(ShortcutAction, String)> {
+        ShortcutAction::ALL
+            .into_iter()
+            .map(|a| (a, self.shortcut_for(a).to_owned()))
+            .filter(|(_, s)| !s.is_empty())
+            .collect()
+    }
+
     /// Değerleri geçerli aralıklara çeker ve modül listesini tamamlar.
     /// Kullanıcı elle bozuk bir dosya yazsa bile uygulama tutarlı kalır.
     #[must_use]
@@ -506,8 +566,26 @@ impl Settings {
         }
         self.clipboard.blacklist = clip;
 
-        self.scratchpad.shortcut = normalize_shortcut(&self.scratchpad.shortcut)
-            .unwrap_or_else(|| DEFAULT_SCRATCHPAD_SHORTCUT.to_owned());
+        for action in ShortcutAction::ALL {
+            let slot = self.shortcut_slot(action);
+            *slot = sanitize_shortcut(slot, action);
+        }
+        {
+            let ShortcutSettings {
+                toggle_island,
+                clipboard,
+                focus,
+                media_play_pause,
+            } = &mut self.shortcuts;
+            // `ShortcutAction::PRIORITY` sırası.
+            disable_duplicates(&mut [
+                &mut self.scratchpad.shortcut,
+                toggle_island,
+                clipboard,
+                focus,
+                media_play_pause,
+            ]);
+        }
 
         // Modüller: tekrarları at, eksikleri sona ekle, öncelikleri 0..n yeniden numarala.
         let mut seen = Vec::new();
@@ -570,6 +648,42 @@ mod tests {
         assert_eq!(s.scratchpad.shortcut, "Alt+Shift+N");
         assert!(!s.focus.quiet_during_focus);
         assert!(s.license.auto_locked.is_empty());
+    }
+
+    #[test]
+    fn shortcuts_sanitize_disable_and_resolve_conflicts() {
+        let mut s = Settings::default();
+        s.scratchpad.shortcut = "shift+alt+v".into();
+        s.shortcuts.toggle_island = "Space".into();
+        s.shortcuts.focus = String::new();
+        s.shortcuts.media_play_pause = "ctrl+alt+p".into();
+        let s = s.sanitized();
+        // Hızlı Not, panonun varsayılanını aldı; pano kapanır.
+        assert_eq!(s.scratchpad.shortcut, "Alt+Shift+V");
+        assert_eq!(s.shortcuts.clipboard, "");
+        // Geçersiz → varsayılan, boş → kapalı kalır, geçerli → tek yazım.
+        assert_eq!(s.shortcuts.toggle_island, "Alt+Shift+Space");
+        assert_eq!(s.shortcuts.focus, "");
+        assert_eq!(s.shortcuts.media_play_pause, "Ctrl+Alt+P");
+        let bound: Vec<ShortcutAction> =
+            s.shortcut_bindings().into_iter().map(|(a, _)| a).collect();
+        assert_eq!(
+            bound,
+            vec![
+                ShortcutAction::ToggleIsland,
+                ShortcutAction::Scratchpad,
+                ShortcutAction::MediaPlayPause
+            ]
+        );
+    }
+
+    #[test]
+    fn default_shortcuts_are_all_bound() {
+        let s = Settings::default();
+        assert_eq!(s.shortcut_bindings().len(), ShortcutAction::ALL.len());
+        for a in ShortcutAction::ALL {
+            assert_eq!(s.shortcut_for(a), a.default_shortcut());
+        }
     }
 
     #[test]

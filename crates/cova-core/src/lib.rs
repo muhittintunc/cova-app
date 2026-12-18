@@ -23,6 +23,7 @@ pub mod palette;
 pub mod settings;
 pub mod shelf;
 pub mod shortcut;
+pub mod text_transform;
 pub mod update;
 
 pub use error::CoreError;

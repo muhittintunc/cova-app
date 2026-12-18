@@ -15,7 +15,7 @@ pub const LABEL: &str = "settings";
 /// Arayüzün tanıdığı rotalar; bilinmeyen bir değer genel bölüme düşer. `focus`
 /// artık Ayarlar'ın bir bölümü değil, ayrı Odak Stüdyosu penceresidir (`open`
 /// onu oraya yönlendirir).
-const ROUTES: [&str; 12] = [
+const ROUTES: [&str; 13] = [
     "general",
     "appearance",
     "modules",
@@ -25,6 +25,7 @@ const ROUTES: [&str; 12] = [
     "fullscreen",
     "clipboard",
     "notes",
+    "shortcuts",
     "license",
     "about",
     "onboarding",

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +20,7 @@ import {
 } from "../test/fakeTransport";
 import { STEPS } from "./Onboarding";
 import { confirmDialog } from "./sections/License";
+import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS } from "./sections/Shortcuts";
 import { SettingsApp } from "./SettingsApp";
 import { parseRoute, useStudio } from "./store";
 
@@ -385,5 +387,142 @@ describe("Hakkında: tanılama ve geri bildirim (Adım 1/3)", () => {
     await waitFor(() => {
       expect(fake.calls.some((c) => c.cmd === "diag_open_feedback")).toBe(true);
     });
+  });
+});
+
+describe("Kısayollar (Adım 2/3)", () => {
+  it("varsayılanlar Rust fixture'ıyla aynı ve beş kısayol durumuyla listelenir", async () => {
+    expect(DEFAULT_SHORTCUTS.scratchpad).toBe(
+      settingsFixture.scratchpad.shortcut,
+    );
+    expect(DEFAULT_SHORTCUTS.toggle_island).toBe(
+      settingsFixture.shortcuts.toggleIsland,
+    );
+    expect(DEFAULT_SHORTCUTS.clipboard).toBe(
+      settingsFixture.shortcuts.clipboard,
+    );
+    expect(DEFAULT_SHORTCUTS.focus).toBe(settingsFixture.shortcuts.focus);
+    expect(DEFAULT_SHORTCUTS.media_play_pause).toBe(
+      settingsFixture.shortcuts.mediaPlayPause,
+    );
+    await mount("#/shortcuts");
+    for (const action of SHORTCUT_ACTIONS) {
+      expect(screen.getByTestId(`shortcut-row-${action}`)).toBeTruthy();
+    }
+    await waitFor(() => {
+      expect(screen.getByTestId("shortcut-state-clipboard").textContent).toBe(
+        "Etkin",
+      );
+    });
+    expect(screen.getByTestId("shortcut-state-focus").textContent).toContain(
+      "Kaydedilemedi",
+    );
+    act(() => {
+      fake.emit("shortcuts://status", [
+        { action: "focus", shortcut: "Alt+Shift+F", registered: true },
+      ]);
+    });
+    expect(screen.getByTestId("shortcut-state-focus").textContent).toBe(
+      "Etkin",
+    );
+  });
+
+  it("yeni kısayolu doğru alana kaydeder; Kapat boş değer gönderir", async () => {
+    fake.reply("settings_update", settingsFixture);
+    await mount("#/shortcuts");
+    const row = screen.getByTestId("shortcut-row-clipboard");
+    fireEvent.change(within(row).getByLabelText("Akıllı Pano"), {
+      target: { value: "Ctrl+Alt+C" },
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Uygula" }));
+    await waitFor(() => {
+      expect(fake.called("settings_update").at(-1)?.args).toEqual({
+        patch: { shortcuts: { clipboard: "Ctrl+Alt+C" } },
+      });
+    });
+    const media = screen.getByTestId("shortcut-row-media_play_pause");
+    fireEvent.click(within(media).getByRole("button", { name: "Kapat" }));
+    await waitFor(() => {
+      expect(fake.called("settings_update").at(-1)?.args).toEqual({
+        patch: { shortcuts: { mediaPlayPause: "" } },
+      });
+    });
+    const notes = screen.getByTestId("shortcut-row-scratchpad");
+    fireEvent.change(within(notes).getByLabelText("Hızlı Not"), {
+      target: { value: "Alt+Shift+K" },
+    });
+    fireEvent.click(within(notes).getByRole("button", { name: "Uygula" }));
+    await waitFor(() => {
+      expect(fake.called("settings_update").at(-1)?.args).toEqual({
+        patch: { scratchpad: { shortcut: "Alt+Shift+K" } },
+      });
+    });
+  });
+
+  it("başka işin tuşunu vermez ve uyarır", async () => {
+    await mount("#/shortcuts");
+    const row = screen.getByTestId("shortcut-row-focus");
+    fireEvent.change(within(row).getByLabelText("Odak Stüdyosu"), {
+      target: { value: "alt + shift + v" },
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Uygula" }));
+    expect(within(row).getByRole("alert").textContent).toContain("Akıllı Pano");
+    expect(fake.called("settings_update")).toHaveLength(0);
+  });
+
+  it("Rust geçersiz tuşu varsayılana çevirirse bunu söyler", async () => {
+    fake.reply("settings_update", settingsFixture);
+    await mount("#/shortcuts");
+    const row = screen.getByTestId("shortcut-row-toggle_island");
+    fireEvent.change(within(row).getByLabelText("Adayı aç / kapat"), {
+      target: { value: "Alt+Shift+Muz" },
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Uygula" }));
+    expect((await within(row).findByRole("alert")).textContent).toContain(
+      "Alt+Shift+Space",
+    );
+  });
+});
+
+describe("Genel: ayar yedekleme (Adım 2/3)", () => {
+  it("dışa aktarır ve kaydedilen yolu gösterir", async () => {
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Dışa aktar" }));
+    expect(
+      (await screen.findByTestId("backup-exported")).textContent,
+    ).toContain("cova-ayarlar-20261218-090000.json");
+  });
+
+  it("içe aktarılan dosyayı Rust'a gönderir ve Free'de kapalı kalanları söyler", async () => {
+    fake.reply("settings_import", {
+      settings: settingsFixture,
+      lockedFeatures: ["extra_themes"],
+    });
+    await mount();
+    const text = JSON.stringify({ format: "cova-settings", formatVersion: 1 });
+    const file = new File([text], "yedek.json", { type: "application/json" });
+    fireEvent.change(screen.getByTestId("backup-file"), {
+      target: { files: [file] },
+    });
+    expect(
+      (await screen.findByTestId("backup-imported")).textContent,
+    ).toContain("Tüm temalar");
+    expect(fake.called("settings_import")[0]?.args).toEqual({ text });
+  });
+
+  it("geçersiz yedekte Rust'ın hatasını gösterir", async () => {
+    fake.reply(
+      "settings_import",
+      new Error("bu dosya bir Cova ayar yedeği değil"),
+    );
+    await mount();
+    const file = new File(["{}"], "x.json", { type: "application/json" });
+    fireEvent.change(screen.getByTestId("backup-file"), {
+      target: { files: [file] },
+    });
+    await waitFor(() => {
+      expect(useStudio.getState().error).not.toBeNull();
+    });
+    expect(screen.queryByTestId("backup-imported")).toBeNull();
   });
 });

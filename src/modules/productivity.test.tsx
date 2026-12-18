@@ -18,8 +18,17 @@ import {
   initialProductivity,
   useProductivityStore,
 } from "../stores/productivity";
-import { FakeTransport, freeLicense, settingsFixture } from "../test/fakeTransport";
-import { ClipboardPanel, normalizeExeName } from "./clipboard/ClipboardPanel";
+import {
+  FakeTransport,
+  freeLicense,
+  settingsFixture,
+} from "../test/fakeTransport";
+import {
+  ClipboardPanel,
+  filterClips,
+  normalizeExeName,
+  TRANSFORM_ACTIONS,
+} from "./clipboard/ClipboardPanel";
 import { FocusPanel, presetMinutes } from "./focus/FocusPanel";
 import { ScratchpadPanel } from "./notes/ScratchpadPanel";
 import { ShelfPanel, textFromDataTransfer } from "./shelf/ShelfPanel";
@@ -107,7 +116,10 @@ describe("yardımcılar", () => {
   it("textFromDataTransfer önce bağlantıyı, sonra düz metni alır", () => {
     expect(
       textFromDataTransfer(
-        dt({ "text/uri-list": "# yorum\nhttps://ornek.test/a", "text/plain": "x" }),
+        dt({
+          "text/uri-list": "# yorum\nhttps://ornek.test/a",
+          "text/plain": "x",
+        }),
       ),
     ).toBe("https://ornek.test/a");
     expect(textFromDataTransfer(dt({ "text/plain": "not" }))).toBe("not");
@@ -145,7 +157,9 @@ describe("ShelfPanel", () => {
     fireEvent.drop(screen.getByTestId("shelf-panel"), {
       dataTransfer: dt({ "text/plain": "kısa not" }),
     });
-    expect(fake.called("shelf_add_text")[0]?.args).toEqual({ text: "kısa not" });
+    expect(fake.called("shelf_add_text")[0]?.args).toEqual({
+      text: "kısa not",
+    });
     expect(screen.getByRole("alert").textContent).toContain("çok büyük");
   });
 });
@@ -177,7 +191,10 @@ describe("ClipboardPanel", () => {
   it("öğeleri gösterir; yapıştır, sabitle ve temizle komut gönderir", () => {
     useProductivityStore.setState({
       clipboard: {
-        items: [clip({ id: 3 }), clip({ id: 4, preview: "sabit", pinned: true })],
+        items: [
+          clip({ id: 3 }),
+          clip({ id: 4, preview: "sabit", pinned: true }),
+        ],
         pinsPersisted: true,
         enabled: true,
         limit: null,
@@ -192,7 +209,10 @@ describe("ClipboardPanel", () => {
     fireEvent.click(screen.getByLabelText("Sabitle"));
     fireEvent.click(screen.getByText("Geçmişi temizle"));
     expect(fake.called("clipboard_paste")[0]?.args).toEqual({ id: 3 });
-    expect(fake.called("clipboard_pin")[0]?.args).toEqual({ id: 3, pinned: true });
+    expect(fake.called("clipboard_pin")[0]?.args).toEqual({
+      id: 3,
+      pinned: true,
+    });
     expect(fake.called("clipboard_clear")).toHaveLength(1);
   });
 
@@ -208,8 +228,149 @@ describe("ClipboardPanel", () => {
       clipSkipped: { reason: "app_blacklisted", seq: 1 },
     });
     mount(<ClipboardPanel />);
-    expect(screen.getByTestId("clip-skipped").textContent).toContain("Kara listedeki");
+    expect(screen.getByTestId("clip-skipped").textContent).toContain(
+      "Kara listedeki",
+    );
     expect(screen.getByRole("status").textContent).toContain("kaydedilmiyor");
+  });
+
+  it("arama Türkçe harf kurallarıyla metinde, dosyada ve kaynakta arar", () => {
+    const items = [
+      clip({
+        id: 1,
+        text: "İstanbul toplantısı",
+        preview: "İstanbul toplantısı",
+      }),
+      clip({
+        id: 2,
+        text: "fatura",
+        preview: "fatura",
+        sourceApp: "chrome.exe",
+      }),
+      clip({
+        id: 3,
+        kind: "files",
+        text: null,
+        files: ["C:\\Rapor\\özet.pdf"],
+        preview: "özet.pdf",
+        sourceApp: null,
+      }),
+    ];
+    expect(filterClips(items, "").map((c) => c.id)).toEqual([1, 2, 3]);
+    expect(filterClips(items, "istanbul").map((c) => c.id)).toEqual([1]);
+    expect(filterClips(items, "CHROME").map((c) => c.id)).toEqual([2]);
+    expect(filterClips(items, "rapor özet").map((c) => c.id)).toEqual([3]);
+    expect(filterClips(items, "yok")).toEqual([]);
+  });
+
+  it("arama kutusu listeyi süzer, odak ister ve Esc önce sorguyu temizler", () => {
+    useProductivityStore.setState({
+      clipboard: {
+        items: [
+          clip({ id: 1, preview: "elma" }),
+          clip({ id: 2, text: "armut", preview: "armut" }),
+        ],
+        pinsPersisted: true,
+        enabled: true,
+        limit: null,
+        canPin: true,
+      },
+    });
+    mount(<ClipboardPanel />);
+    const box = screen.getByTestId("clip-search");
+    fireEvent.focus(box);
+    expect(fake.called("clipboard_search_focus").length).toBeGreaterThan(0);
+    fireEvent.change(box, { target: { value: "arm" } });
+    expect(screen.getAllByTestId("clip-row")).toHaveLength(1);
+    fireEvent.change(box, { target: { value: "kiraz" } });
+    expect(screen.getByTestId("clip-no-match")).toBeTruthy();
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect((box as HTMLInputElement).value).toBe("");
+    expect(screen.getAllByTestId("clip-row")).toHaveLength(2);
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(fake.called("clipboard_search_blur").length).toBeGreaterThan(0);
+  });
+
+  it("Alt+Shift+V isteği arama kutusuna odak verir", () => {
+    useProductivityStore.setState({
+      clipboard: {
+        items: [clip({ id: 1 })],
+        pinsPersisted: true,
+        enabled: true,
+        limit: null,
+        canPin: true,
+      },
+    });
+    mount(<ClipboardPanel />);
+    act(() => {
+      useProductivityStore.getState().requestClipSearch();
+    });
+    expect(document.activeElement).toBe(screen.getByTestId("clip-search"));
+  });
+
+  it("metin öğesinde dönüşüm çiplerini açar ve doğru komutu gönderir", async () => {
+    useProductivityStore.setState({
+      clipboard: {
+        items: [
+          clip({ id: 7, text: '{"a":1}', preview: '{"a":1}' }),
+          clip({
+            id: 8,
+            kind: "files",
+            text: null,
+            files: ["C:\\a.txt"],
+            preview: "a.txt",
+          }),
+        ],
+        pinsPersisted: true,
+        enabled: true,
+        limit: null,
+        canPin: true,
+      },
+    });
+    mount(<ClipboardPanel />);
+    // Dosya öğesinde dönüşüm düğmesi yok.
+    expect(screen.getAllByLabelText("Metin dönüşümleri")).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText("Metin dönüşümleri"));
+    expect(screen.getByTestId("clip-transforms").children).toHaveLength(
+      TRANSFORM_ACTIONS.length,
+    );
+    fireEvent.click(screen.getByTestId("clip-transform-json"));
+    expect(fake.called("clipboard_copy_transformed")[0]?.args).toEqual({
+      id: 7,
+      transform: "json_pretty",
+      paste: false,
+    });
+    expect(
+      (await screen.findByTestId("clip-transform-result")).textContent,
+    ).toContain("kopyalandı");
+    fireEvent.click(screen.getByTestId("clip-transform-plainPaste"));
+    expect(fake.called("clipboard_copy_transformed")[1]?.args).toEqual({
+      id: 7,
+      transform: "plain",
+      paste: true,
+    });
+  });
+
+  it("geçersiz JSON hatasını gösterir", async () => {
+    fake.reply(
+      "clipboard_copy_transformed",
+      new Error("JSON geçersiz: satır 1, sütun 2"),
+    );
+    useProductivityStore.setState({
+      clipboard: {
+        items: [clip({ id: 9, text: "{x", preview: "{x" })],
+        pinsPersisted: true,
+        enabled: true,
+        limit: null,
+        canPin: true,
+      },
+    });
+    mount(<ClipboardPanel />);
+    fireEvent.click(screen.getByLabelText("Metin dönüşümleri"));
+    fireEvent.click(screen.getByTestId("clip-transform-json"));
+    expect(
+      (await screen.findByTestId("clip-transform-result")).textContent,
+    ).toContain("JSON geçersiz");
   });
 });
 
@@ -269,10 +430,12 @@ describe("NotificationCapsule", () => {
   it("odak bitişini gösterir", () => {
     mount(
       <NotificationCapsule
-        n={{
-          id: 1,
-          kind: { type: "focus_finished", phase: "focus", next: "break" },
-        } as never}
+        n={
+          {
+            id: 1,
+            kind: { type: "focus_finished", phase: "focus", next: "break" },
+          } as never
+        }
       />,
     );
     expect(screen.getByText(/mola zamanı/)).toBeTruthy();
@@ -284,14 +447,23 @@ describe("NotificationCapsule", () => {
         n={{
           id: 2,
           expiresAtMs: 0,
-          kind: { type: "ai_limit", level: "red", usedPct: 96, estimated: true },
+          kind: {
+            type: "ai_limit",
+            level: "red",
+            usedPct: 96,
+            estimated: true,
+          },
         }}
       />,
     );
     expect(screen.getByText("Claude limiti dolmak üzere")).toBeTruthy();
     expect(screen.getByText("~%96")).toBeTruthy();
     unmount();
-    mount(<NotificationCapsule n={{ id: 3, expiresAtMs: 0, kind: { type: "ai_reset" } }} />);
+    mount(
+      <NotificationCapsule
+        n={{ id: 3, expiresAtMs: 0, kind: { type: "ai_reset" } }}
+      />,
+    );
     expect(screen.getByText("Claude limiti yenilendi")).toBeTruthy();
   });
 });
@@ -304,9 +476,13 @@ describe("Aşama 2: Free sınırları", () => {
     });
     mount(<ShelfPanel />);
     expect(screen.getByTestId("shelf-count").textContent).toBe("3/3");
-    expect(screen.getByTestId("shelf-free-limit").textContent).toContain("Free raf dolu");
+    expect(screen.getByTestId("shelf-free-limit").textContent).toContain(
+      "Free raf dolu",
+    );
     fireEvent.click(screen.getByTestId("shelf-upgrade"));
-    expect(fake.called("settings_open_window")[0]?.args).toEqual({ route: "license" });
+    expect(fake.called("settings_open_window")[0]?.args).toEqual({
+      route: "license",
+    });
   });
 
   it("Free rafta yer varken uyarı yoktur", () => {
@@ -329,7 +505,9 @@ describe("Aşama 2: Free sınırları", () => {
       },
     });
     mount(<ClipboardPanel />);
-    expect(screen.getByTestId("clip-free-limit").textContent).toContain("en fazla 5");
+    expect(screen.getByTestId("clip-free-limit").textContent).toContain(
+      "en fazla 5",
+    );
     const locked = screen.getByLabelText<HTMLButtonElement>(
       "Free'de sabitleme sınırına ulaşıldı",
     );

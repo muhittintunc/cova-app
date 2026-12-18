@@ -16,6 +16,7 @@ import {
   Settings2,
   Timer,
   Inbox,
+  Keyboard,
 } from "lucide-react";
 import { type ComponentType, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,26 +37,27 @@ import {
   NotesSection,
   ShelfSection,
 } from "./sections/Productivity";
+import { ShortcutsSection } from "./sections/Shortcuts";
 import { FullscreenSection, SystemSection } from "./sections/System";
 import { parseRoute, ROUTES, startStudio, useStudio } from "./store";
 import { CovaLogo } from "../components/ui/CovaLogo";
 
 type Icon = ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
 
-const NAV: Record<Exclude<StudioRoute, "onboarding">, [Icon, ComponentType]> =
-  {
-    general: [Settings2, GeneralSection],
-    appearance: [Palette, AppearanceSection],
-    modules: [LayoutGrid, ModulesSection],
-    ai: [Bot, AiSection],
-    shelf: [Inbox, ShelfSection],
-    system: [Monitor, SystemSection],
-    fullscreen: [Maximize, FullscreenSection],
-    clipboard: [ClipboardList, ClipboardSection],
-    notes: [NotebookPen, NotesSection],
-    license: [KeyRound, LicenseSection],
-    about: [Info, AboutSection],
-  };
+const NAV: Record<Exclude<StudioRoute, "onboarding">, [Icon, ComponentType]> = {
+  general: [Settings2, GeneralSection],
+  appearance: [Palette, AppearanceSection],
+  modules: [LayoutGrid, ModulesSection],
+  ai: [Bot, AiSection],
+  shelf: [Inbox, ShelfSection],
+  system: [Monitor, SystemSection],
+  fullscreen: [Maximize, FullscreenSection],
+  clipboard: [ClipboardList, ClipboardSection],
+  notes: [NotebookPen, NotesSection],
+  shortcuts: [Keyboard, ShortcutsSection],
+  license: [KeyRound, LicenseSection],
+  about: [Info, AboutSection],
+};
 
 function ErrorBanner() {
   const { t } = useTranslation();
@@ -185,7 +187,9 @@ export function SettingsApp() {
                 navigate(r);
               }}
               className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm ${
-                active ? "bg-white/10 font-medium" : "text-white/70 hover:bg-white/5"
+                active
+                  ? "bg-white/10 font-medium"
+                  : "text-white/70 hover:bg-white/5"
               }`}
             >
               <Icon size={15} aria-hidden />

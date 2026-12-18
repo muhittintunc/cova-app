@@ -16,9 +16,11 @@ use cova_core::focus_log::{FocusLog, FocusSession, minutes_of};
 use cova_core::fsutil::write_atomic;
 use cova_core::license::{Entitlements, Feature};
 use cova_core::model::NotificationKind;
+use cova_core::settings::Language;
 use cova_core::shelf::{
     DroppedContent, NewShelfItem, Shelf, ShelfItem, fragment_file_name, plan_drop,
 };
+use cova_core::text_transform::TextTransform;
 #[cfg(not(target_os = "windows"))]
 use cova_platform::PlatformError;
 use cova_platform::focus::{FocusEngine, FocusEvent};
@@ -60,7 +62,19 @@ pub struct Productivity {
     focus_log: Mutex<FocusLog>,
     focus_log_path: PathBuf,
     scratch: Scratchpad,
+    /// Adanın klavye odağını kimlerin tuttuğu (Hızlı Not, pano araması).
+    keyboard: Mutex<KeyboardGrab>,
 }
+
+/// Odağı tutanlar bit bayrağıyla izlenir; son bırakan, odağı önceki pencereye iade eder.
+#[derive(Default)]
+struct KeyboardGrab {
+    holders: u8,
+    previous: Option<RawWindow>,
+}
+
+const HOLD_SCRATCHPAD: u8 = 1;
+const HOLD_SEARCH: u8 = 2;
 
 struct Scratchpad {
     path: PathBuf,
@@ -69,7 +83,6 @@ struct Scratchpad {
     generation: AtomicU64,
     saved_generation: AtomicU64,
     open: AtomicBool,
-    previous: Mutex<Option<RawWindow>>,
 }
 
 impl Productivity {
@@ -106,8 +119,8 @@ impl Productivity {
                 generation: AtomicU64::new(0),
                 saved_generation: AtomicU64::new(0),
                 open: AtomicBool::new(false),
-                previous: Mutex::new(None),
             },
+            keyboard: Mutex::new(KeyboardGrab::default()),
         };
         me.load_pins(services);
         me
@@ -524,12 +537,8 @@ pub fn settings_changed(
         }
         emit_clipboard(app);
     }
-    if old.scratchpad.shortcut != new.scratchpad.shortcut {
-        crate::shortcuts::apply(
-            app,
-            Some(&old.scratchpad.shortcut),
-            &new.scratchpad.shortcut,
-        );
+    if old.scratchpad.shortcut != new.scratchpad.shortcut || old.shortcuts != new.shortcuts {
+        crate::shortcuts::apply(app, new);
     }
 }
 
@@ -837,11 +846,44 @@ pub async fn clipboard_paste(app: AppHandle, id: u64) -> CmdResult<()> {
     crate::license::require(&app, Feature::ClipboardHistory)?;
     let item = productivity(&app).clip(id)?;
     write_clip(&app, &item).await?;
-    if productivity(&app).scratch.open.load(Ordering::Relaxed) {
-        close_scratchpad(&app);
+    paste_into_previous(&app).await
+}
+
+/// Klavye odağı adadaysa (Hızlı Not, arama) önce bırakılır, sonra Ctrl+V gider.
+async fn paste_into_previous(app: &AppHandle) -> CmdResult<()> {
+    if productivity(app).scratch.open.load(Ordering::Relaxed) {
+        close_scratchpad(app);
     }
+    release_keyboard(app, HOLD_SEARCH);
     tokio::time::sleep(PASTE_DELAY).await;
     app.state::<AppState>().services.clipboard.send_paste()?;
+    Ok(())
+}
+
+/// Metin öğesini dönüştürüp panoya yazar; `paste` açıksa önceki pencereye yapıştırır.
+/// Dönüşüm sonucu panoya yeni bir kopya olarak düşer ve geçmişe eklenir.
+#[tauri::command]
+pub async fn clipboard_copy_transformed(
+    app: AppHandle,
+    id: u64,
+    transform: TextTransform,
+    paste: bool,
+) -> CmdResult<()> {
+    crate::license::require(&app, Feature::ClipboardHistory)?;
+    let item = productivity(&app).clip(id)?;
+    let Some(text) = item.text.as_deref() else {
+        return Err(CommandError::Invalid(
+            "dönüşümler yalnızca metin öğelerinde çalışır".into(),
+        ));
+    };
+    let turkish = app.state::<AppState>().settings().general.language == Language::Tr;
+    let out = cova_core::text_transform::apply(transform, text, turkish)
+        .map_err(|e| CommandError::Invalid(e.to_string()))?;
+    let clipboard = Arc::clone(&app.state::<AppState>().services.clipboard);
+    clipboard.write_text(&out).await?;
+    if paste {
+        paste_into_previous(&app).await?;
+    }
     Ok(())
 }
 
@@ -890,28 +932,36 @@ pub fn toggle_scratchpad(app: &AppHandle) {
     }
 }
 
-/// §7.6: önceki ön plan penceresini kaydet, `WS_EX_NOACTIVATE`'i geçici kaldır,
-/// klavye odağını adaya ver.
-fn open_scratchpad(app: &AppHandle) {
+/// §7.6: ilk tutan önceki ön plan penceresini kaydeder, `WS_EX_NOACTIVATE`'i
+/// geçici kaldırır ve klavye odağını adaya verir. Sonraki tutanlar yalnızca
+/// odağı tazeler; önceki pencere değişmez.
+fn grab_keyboard(app: &AppHandle, who: u8) {
     let state = app.state::<AppState>();
-    let p = &state.productivity;
-    if p.scratch.open.swap(true, Ordering::SeqCst) {
-        return;
-    }
     let own = island_raw(app);
-    let previous = state.services.window.foreground_window();
-    *p.scratch.previous.lock() = previous.filter(|w| Some(*w) != own);
-
+    let first = {
+        let mut g = state.productivity.keyboard.lock();
+        let first = g.holders == 0;
+        g.holders |= who;
+        if first {
+            g.previous = state
+                .services
+                .window
+                .foreground_window()
+                .filter(|w| Some(*w) != own);
+        }
+        first
+    };
     if !state.is_visible() {
         crate::set_island_visible(app, true);
     }
-    if let Some(raw) = own
+    if first
+        && let Some(raw) = own
         && let Err(e) = state.services.window.set_no_activate(raw, false)
     {
         tracing::warn!("ada odak alabilir yapılamadı: {e}");
     }
     if let Some(win) = window::island(app) {
-        // Tıklama geçişi kapanır ki not alanı fareyle de kullanılabilsin; işaretçi
+        // Tıklama geçişi kapanır ki alan fareyle de kullanılabilsin; işaretçi
         // döngüsü bir sonraki adımda bölgeye göre yeniden karar verir.
         if let Err(e) = win.set_ignore_cursor_events(false) {
             tracing::debug!("tıklama geçişi kapatılamadı: {e}");
@@ -920,29 +970,87 @@ fn open_scratchpad(app: &AppHandle) {
             tracing::warn!("adaya odak verilemedi: {e}");
         }
     }
-    emit(app, "scratchpad://state", json!({ "open": true }));
 }
 
-/// Stili geri yükle, notu kaydet ve odağı önceki pencereye iade et.
-fn close_scratchpad(app: &AppHandle) {
+/// Son tutan bırakınca stili geri yükler ve odak hâlâ adadaysa önceki pencereye
+/// iade eder. Tutmayan biri bırakırsa hiçbir şey olmaz.
+fn release_keyboard(app: &AppHandle, who: u8) {
     let state = app.state::<AppState>();
-    let p = &state.productivity;
-    if !p.scratch.open.swap(false, Ordering::SeqCst) {
-        return;
-    }
-    p.flush_scratchpad();
-    if let Some(raw) = island_raw(app)
+    let previous = {
+        let mut g = state.productivity.keyboard.lock();
+        if g.holders & who == 0 {
+            return;
+        }
+        g.holders &= !who;
+        if g.holders != 0 {
+            return;
+        }
+        g.previous.take()
+    };
+    let own = island_raw(app);
+    // Kullanıcı bu arada başka bir uygulamaya geçtiyse odak geri çekilmez.
+    let island_has_focus = own.is_some() && state.services.window.foreground_window() == own;
+    if let Some(raw) = own
         && let Err(e) = state.services.window.set_no_activate(raw, true)
     {
         tracing::warn!("ada odak almaz hâle döndürülemedi: {e}");
     }
-    let previous = p.scratch.previous.lock().take();
-    if let Some(prev) = previous
+    if island_has_focus
+        && let Some(prev) = previous
         && let Err(e) = state.services.window.activate(prev)
     {
         tracing::debug!("önceki pencereye odak verilemedi: {e}");
     }
+}
+
+fn open_scratchpad(app: &AppHandle) {
+    if productivity(app).scratch.open.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    grab_keyboard(app, HOLD_SCRATCHPAD);
+    emit(app, "scratchpad://state", json!({ "open": true }));
+}
+
+/// Notu kaydeder ve klavye odağını bırakır.
+fn close_scratchpad(app: &AppHandle) {
+    let p = productivity(app);
+    if !p.scratch.open.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    p.flush_scratchpad();
+    release_keyboard(app, HOLD_SCRATCHPAD);
     emit(app, "scratchpad://state", json!({ "open": false }));
+}
+
+// ---------------------------------------------------------------- pano araması
+
+fn search_open(app: &AppHandle) -> bool {
+    productivity(app).keyboard.lock().holders & HOLD_SEARCH != 0
+}
+
+/// Pano arama kutusu odak aldı: klavye adaya gelir (Hızlı Not ile aynı yol).
+#[tauri::command]
+pub fn clipboard_search_focus(app: AppHandle) {
+    if !search_open(&app) {
+        grab_keyboard(&app, HOLD_SEARCH);
+    }
+}
+
+/// Arama bitti (Esc, sekme değişti, yapıştırma): odak önceki pencereye döner.
+#[tauri::command]
+pub fn clipboard_search_blur(app: AppHandle) {
+    release_keyboard(&app, HOLD_SEARCH);
+}
+
+/// Global kısayol: pano sekmesini arama kutusu odaklı açar; açıksa kapatır.
+pub fn toggle_clipboard_search(app: &AppHandle) {
+    if search_open(app) {
+        release_keyboard(app, HOLD_SEARCH);
+        emit(app, "clipboard://open", json!({ "open": false }));
+    } else {
+        grab_keyboard(app, HOLD_SEARCH);
+        emit(app, "clipboard://open", json!({ "open": true }));
+    }
 }
 
 #[cfg(test)]

@@ -290,7 +290,22 @@
     },
     "freeLimit_one": "Free: en fazla {{count}} öğe",
     "freeLimit_other": "Free: en fazla {{count}} öğe",
-    "pinLocked": "Free'de sabitleme sınırına ulaşıldı"
+    "pinLocked": "Free'de sabitleme sınırına ulaşıldı",
+    "search": "Panoda ara",
+    "searchPlaceholder": "Ara… (Esc temizler)",
+    "searchClear": "Aramayı temizle",
+    "noMatch": "Aramaya uyan öğe yok",
+    "transform": {
+      "toggle": "Metin dönüşümleri",
+      "plainCopy": "Düz kopyala",
+      "plainPaste": "Düz yapıştır",
+      "json": "JSON biçimlendir",
+      "upper": "BÜYÜK HARF",
+      "lower": "küçük harf",
+      "collapse": "Boşlukları temizle",
+      "copied": "Dönüştürülüp panoya kopyalandı",
+      "pasted": "Dönüştürülüp yapıştırıldı"
+    }
   },
   "notes": {
     "title": "Hızlı Not",
@@ -312,6 +327,7 @@
       "fullscreen": "Tam ekran",
       "clipboard": "Pano",
       "notes": "Hızlı not",
+      "shortcuts": "Kısayollar",
       "license": "Lisans",
       "about": "Hakkında",
       "focusStudio": "Odak Stüdyosu"
@@ -345,7 +361,17 @@
       "posCenter": "Orta",
       "posRight": "Sağ",
       "posCustom": "Özel (%{{pct}})",
-      "positionHint": "Adayı tepesindeki ince tutamaçtan ya da Alt + sürükle ile alt kenar boyunca kaydırabilirsin."
+      "positionHint": "Adayı tepesindeki ince tutamaçtan ya da Alt + sürükle ile alt kenar boyunca kaydırabilirsin.",
+      "backup": {
+        "title": "Yedekleme",
+        "hint": "Ayarlarını JSON dosyası olarak kaydet veya bir yedekten geri yükle. Lisans, tarayıcı eşleşmesi ve API anahtarları dosyaya girmez.",
+        "export": "Dışa aktar",
+        "import": "İçe aktar",
+        "exported": "Yedek kaydedildi: {{path}}",
+        "imported": "Ayarlar yedekten geri yüklendi.",
+        "importedLocked": "Ayarlar geri yüklendi. Bu Pro özellikleri Free sürümde kapalı kaldı: {{features}}.",
+        "tooLarge": "Dosya çok büyük; bir Cova ayar yedeği seç."
+      }
     },
     "appearance": {
       "theme": "Tema",
@@ -390,6 +416,27 @@
       "shortcutHint": "Örnek: Alt+Shift+N. Değiştirince hemen kaydedilir.",
       "invalid": "Kısayol geçersiz.",
       "apply": "Uygula"
+    },
+    "shortcuts": {
+      "hint": "Cova arka planda çalışırken bu tuşlar her uygulamada geçerlidir. Örnek: Alt+Shift+V. Boş bırakılan kısayol kapalıdır.",
+      "action": {
+        "toggle_island": "Adayı aç / kapat",
+        "clipboard": "Akıllı Pano",
+        "scratchpad": "Hızlı Not",
+        "focus": "Odak Stüdyosu",
+        "media_play_pause": "Medya oynat / duraklat"
+      },
+      "state": {
+        "on": "Etkin",
+        "off": "Kapalı",
+        "failed": "Kaydedilemedi: başka bir uygulama bu tuşu kullanıyor olabilir",
+        "unknown": "Durum okunuyor…"
+      },
+      "offPlaceholder": "Kapalı",
+      "disable": "Kapat",
+      "reset": "Varsayılan",
+      "invalid": "Kısayol geçersizdi, varsayılana ({{value}}) döndü.",
+      "conflict": "Bu tuş zaten “{{action}}” için kullanılıyor."
     },
     "about": {
       "version": "Sürüm {{version}}",

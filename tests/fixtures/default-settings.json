@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "general": {
     "language": "tr",
     "autostart": false,
@@ -99,6 +99,12 @@
   },
   "scratchpad": {
     "shortcut": "Alt+Shift+N"
+  },
+  "shortcuts": {
+    "toggleIsland": "Alt+Shift+Space",
+    "clipboard": "Alt+Shift+V",
+    "focus": "Alt+Shift+F",
+    "mediaPlayPause": "Alt+Shift+P"
   },
   "license": {
     "devUnlock": false,

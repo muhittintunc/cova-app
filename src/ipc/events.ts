@@ -21,6 +21,7 @@ import type { PowerState } from "./bindings/PowerState";
 import type { PrivacyState } from "./bindings/PrivacyState";
 import type { Settings } from "./bindings/Settings";
 import type { ShelfItem } from "./bindings/ShelfItem";
+import type { ShortcutStatus } from "./bindings/ShortcutStatus";
 import type { SkipReason } from "./bindings/SkipReason";
 import type { TelemetrySample } from "./bindings/TelemetrySample";
 import type { UpdateStatus } from "./bindings/UpdateStatus";
@@ -65,6 +66,9 @@ export interface EventMap {
   "focus://history": FocusSession[];
   "scratchpad://state": { open: boolean };
   "scratchpad://shortcut": { shortcut: string; registered: boolean };
+  "shortcuts://status": ShortcutStatus[];
+  /** Global pano kısayolu: arama kutusu odaklı aç / kapat. */
+  "clipboard://open": { open: boolean };
   // Faz 5
   "license://changed": LicenseView;
   "update://status": UpdateStatus;

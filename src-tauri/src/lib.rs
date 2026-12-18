@@ -38,20 +38,31 @@ use crate::state::AppState;
 
 /// Ayar değişikliğinin tek giriş noktası (arayüz, tepsi, geliştirici komutları).
 pub(crate) fn update_settings(app: &AppHandle, patch: &Value) -> CmdResult<Settings> {
+    apply_settings(app, patch, true).map(|(s, _)| s)
+}
+
+/// `strict` açıkken kilitli bir özelliği açmaya çalışan yama reddedilir (§12.4).
+/// Kapalıyken (ayar yedeği içe aktarma) kilitli değerler Free karşılığına çekilir
+/// ve hangi özelliklerin etkilendiği döner.
+pub(crate) fn apply_settings(
+    app: &AppHandle,
+    patch: &Value,
+    strict: bool,
+) -> CmdResult<(Settings, Vec<cova_core::license::Feature>)> {
     let state = app.state::<AppState>();
     let ent = state.license.lock().clone();
-    let (old, new) = {
+    let (old, new, locked) = {
         let mut guard = state.settings.lock();
         let mut next = apply_patch(&guard, patch)?;
-        // Kilitli bir özelliği açmaya çalışan yama reddedilir (§12.4).
-        if let Some(f) = cova_core::license::enforce(&mut next, &ent).first() {
+        let locked = cova_core::license::enforce(&mut next, &ent);
+        if strict && let Some(f) = locked.first() {
             return Err(error::CommandError::Locked(*f));
         }
         let old = std::mem::replace(&mut *guard, next.clone());
-        (old, next)
+        (old, next, locked)
     };
     if old == new {
-        return Ok(new);
+        return Ok((new, locked));
     }
     state.saver.schedule(new.clone());
     state.runtime.configure(RuntimeConfig::from_settings(&new));
@@ -85,7 +96,7 @@ pub(crate) fn update_settings(app: &AppHandle, patch: &Value) -> CmdResult<Setti
         tracing::warn!("ayar olayı gönderilemedi: {e}");
     }
     tray::refresh(app);
-    Ok(new)
+    Ok((new, locked))
 }
 
 pub(crate) fn set_island_visible(app: &AppHandle, visible: bool) {
@@ -264,7 +275,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Raf, pano, Pomodoro ve Hızlı Not (Faz 4). Bırakma hedefi pencere görünür
     // olduktan sonra bağlanır.
     productivity::start(&handle);
-    shortcuts::apply(&handle, None, &settings.scratchpad.shortcut);
+    shortcuts::apply(&handle, &settings);
 
     // Faz 5: otomatik başlatma kaydını ayara uydur, ilk açılışta sihirbazı aç,
     // haftalık güncelleme denetimi (yalnızca yapılandırılmış derlemelerde).
@@ -311,6 +322,9 @@ pub fn run() {
     let app = builder
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
+            commands::settings::settings_export,
+            commands::settings::settings_import,
+            shortcuts::shortcuts_status,
             commands::ai::ai_refresh,
             commands::ai::ai_claude_dir_info,
             commands::ai::ai_validate_claude_dir,
@@ -375,6 +389,9 @@ pub fn run() {
             productivity::clipboard_clear,
             productivity::clipboard_copy,
             productivity::clipboard_paste,
+            productivity::clipboard_copy_transformed,
+            productivity::clipboard_search_focus,
+            productivity::clipboard_search_blur,
             productivity::scratchpad_load,
             productivity::scratchpad_save,
             productivity::scratchpad_open,

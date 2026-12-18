@@ -174,6 +174,24 @@ export class FakeTransport implements Transport {
       diag_export_bundle:
         "C:\\Users\\demo\\Downloads\\cova-tanilama-20261218-081000.zip",
       diag_open_feedback: null,
+      settings_export:
+        "C:\\Users\\demo\\Downloads\\cova-ayarlar-20261218-090000.json",
+      settings_import: { settings: settingsFixture, lockedFeatures: [] },
+      shortcuts_status: [
+        {
+          action: "toggle_island",
+          shortcut: "Alt+Shift+Space",
+          registered: true,
+        },
+        { action: "clipboard", shortcut: "Alt+Shift+V", registered: true },
+        { action: "scratchpad", shortcut: "Alt+Shift+N", registered: true },
+        { action: "focus", shortcut: "Alt+Shift+F", registered: false },
+        {
+          action: "media_play_pause",
+          shortcut: "Alt+Shift+P",
+          registered: true,
+        },
+      ],
     };
     const o = this.overrides.get(cmd);
     const value =

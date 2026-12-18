@@ -27,12 +27,15 @@ export interface ProductivityState {
   shortcut: { shortcut: string; registered: boolean } | null;
   /** Genişletilmiş görünümün sekmesi; olaylar (bırakma, Hızlı Not) değiştirebilir. */
   tab: ExpandedTab;
+  /** Pano arama kutusunu odaklama isteği; her istekte artar. */
+  clipSearchRequest: number;
 }
 
 interface Actions {
   patch: (p: Partial<ProductivityState>) => void;
   setTab: (tab: ExpandedTab) => void;
   skipped: (reason: SkipReason) => void;
+  requestClipSearch: () => void;
 }
 
 export const idleFocus: FocusState = {
@@ -60,6 +63,7 @@ export const initialProductivity: ProductivityState = {
   scratchpadOpen: false,
   shortcut: null,
   tab: "media",
+  clipSearchRequest: 0,
 };
 
 export const useProductivityStore = create<ProductivityState & Actions>(
@@ -70,6 +74,9 @@ export const useProductivityStore = create<ProductivityState & Actions>(
     },
     setTab: (tab) => {
       set({ tab });
+    },
+    requestClipSearch: () => {
+      set((s) => ({ clipSearchRequest: s.clipSearchRequest + 1 }));
     },
     skipped: (reason) => {
       set((s) => ({
