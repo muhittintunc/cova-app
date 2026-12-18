@@ -243,7 +243,10 @@ impl Worker {
                     .wmi
                     .as_ref()
                     .ok_or(PlatformError::Unsupported("WMI bağlantısı yok"))?;
-                wmi_set(svc, level).map_err(os)?;
+                wmi_set(svc, level).map_err(|e| {
+                    tracing::warn!("WMI parlaklık ayarlanamadı: {e}");
+                    os(e)
+                })?;
             }
             None => {
                 return Err(PlatformError::Unsupported(
@@ -436,7 +439,9 @@ fn wmi_set(svc: &IWbemServices, level: f32) -> windows::core::Result<()> {
             windows::core::Error::from_hresult(windows::Win32::Foundation::E_FAIL)
         })?;
         let input = signature.SpawnInstance(0)?;
-        input.Put(w!("Timeout"), 0, &VARIANT::from(0u32), 0)?;
+        // WMI `uint32` değerleri VT_I4 ister; VT_UI4 tür uyuşmazlığıyla
+        // (WBEM_E_TYPE_MISMATCH) reddedilir ve parlaklık hiç değişmezdi.
+        input.Put(w!("Timeout"), 0, &VARIANT::from(0i32), 0)?;
         let pct = u8::try_from(level_to_percent(level)).unwrap_or(100);
         input.Put(w!("Brightness"), 0, &VARIANT::from(pct), 0)?;
         svc.ExecMethod(
