@@ -5,6 +5,8 @@ import { run } from "../../app/bridge";
 import { commands } from "../../ipc/commands";
 import { describeError, lockedFeature } from "../../lib/errors";
 import { AiPanel } from "../../modules/ai/AiPanel";
+import { AppsPanel } from "../../modules/apps/AppsPanel";
+import { AssistantPanel } from "../../modules/assistant/AssistantPanel";
 import { ClipboardPanel } from "../../modules/clipboard/ClipboardPanel";
 import { MediaPanel } from "../../modules/media/MediaPanel";
 import { ScratchpadPanel } from "../../modules/notes/ScratchpadPanel";
@@ -22,6 +24,8 @@ import { PrivacyDots } from "./PrivacyDots";
  * penceresindedir (Odak Stüdyosu); buradan tek tıkla açılır.
  */
 const TAB_ORDER: readonly ExpandedTab[] = [
+  "assistant",
+  "apps",
   "media",
   "ai",
   "shelf",
@@ -96,6 +100,8 @@ export function ExpandedView() {
       </div>
 
       <div className={`min-h-0 flex-1 ${bottom ? "mb-2.5" : "mt-3"}`}>
+        {tab === "assistant" && <AssistantPanel />}
+        {tab === "apps" && <AppsPanel />}
         {tab === "media" && <MediaPanel />}
         {tab === "ai" && <AiPanel />}
         {tab === "system" && <SystemPanel />}

@@ -68,8 +68,20 @@ export interface SettingsImportResult {
   lockedFeatures: Feature[];
 }
 
+/** `apps_list` öğesi (`src-tauri/src/commands/apps.rs::AppWindowView`). */
+export interface AppWindowView {
+  /** Pencere tanıtıcısı; `apps_activate`'e geri verilir. */
+  id: number;
+  title: string;
+  /** `chrome.exe` gibi; okunamazsa boş. */
+  exe: string;
+}
+
 export const commands = {
   appInfo: () => call<AppInfo>("app_info"),
+  // Uygulamalar sekmesi: açık pencereler arasında geçiş
+  appsList: () => call<AppWindowView[]>("apps_list"),
+  appsActivate: (id: number) => call<null>("apps_activate", { id }),
   snapshot: () => call<IslandSnapshot>("island_get_snapshot"),
   setHitRegion: (rect: LogicalRect) =>
     call<null>("island_set_hit_region", { rect }),
@@ -154,6 +166,9 @@ export const commands = {
     call<null>("clipboard_copy_transformed", { id, transform, paste }),
   clipboardSearchFocus: () => call<null>("clipboard_search_focus"),
   clipboardSearchBlur: () => call<null>("clipboard_search_blur"),
+  /** Asistan panelindeki yapılacaklar kutusu için klavye odağı. */
+  assistantInputFocus: () => call<null>("assistant_input_focus"),
+  assistantInputBlur: () => call<null>("assistant_input_blur"),
 
   // Faz 4: Hızlı Not (§7.6)
   scratchpadLoad: () => call<string>("scratchpad_load"),

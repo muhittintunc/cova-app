@@ -75,6 +75,8 @@ struct KeyboardGrab {
 
 const HOLD_SCRATCHPAD: u8 = 1;
 const HOLD_SEARCH: u8 = 2;
+/// Asistan panelindeki yapılacaklar kutusu.
+const HOLD_ASSISTANT: u8 = 4;
 
 struct Scratchpad {
     path: PathBuf,
@@ -1040,6 +1042,21 @@ pub fn clipboard_search_focus(app: AppHandle) {
 #[tauri::command]
 pub fn clipboard_search_blur(app: AppHandle) {
     release_keyboard(&app, HOLD_SEARCH);
+}
+
+/// Asistan panelindeki metin kutusu odak aldı: klavye adaya gelir.
+#[tauri::command]
+pub fn assistant_input_focus(app: AppHandle) {
+    let held = productivity(&app).keyboard.lock().holders & HOLD_ASSISTANT != 0;
+    if !held {
+        grab_keyboard(&app, HOLD_ASSISTANT);
+    }
+}
+
+/// Asistan kutusu bırakıldı: odak önceki pencereye döner.
+#[tauri::command]
+pub fn assistant_input_blur(app: AppHandle) {
+    release_keyboard(&app, HOLD_ASSISTANT);
 }
 
 /// Global kısayol: pano sekmesini arama kutusu odaklı açar; açıksa kapatır.

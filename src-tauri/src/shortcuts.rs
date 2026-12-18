@@ -44,10 +44,9 @@ fn run(app: &AppHandle, action: ShortcutAction) {
         ShortcutAction::ToggleIsland => crate::toggle_island(app),
         ShortcutAction::Clipboard => crate::productivity::toggle_clipboard_search(app),
         ShortcutAction::Scratchpad => crate::productivity::toggle_scratchpad(app),
+        // Kısayol işleyicisinde pencere oluşturmak ana iş parçacığını kilitler.
         ShortcutAction::Focus => {
-            if let Err(e) = crate::focus_window::open(app) {
-                tracing::warn!("Odak Stüdyosu açılamadı: {e}");
-            }
+            crate::open_window_async(app, "Odak Stüdyosu", crate::focus_window::open);
         }
         ShortcutAction::MediaPlayPause => {
             let app = app.clone();

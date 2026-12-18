@@ -93,9 +93,10 @@ pub fn ai_usage_history(state: State<'_, AppState>) -> Option<UsageHistoryView> 
     state.services.ai.usage_history()
 }
 
-/// AI Kullanım Paneli penceresini açar.
+/// AI Kullanım Paneli penceresini açar. `async`: Windows'ta senkron komuttan pencere
+/// oluşturmak ana iş parçacığını kilitler (bkz. `open_window_async`).
 #[tauri::command]
-pub fn ai_open_stats_window(app: AppHandle) -> CmdResult<()> {
+pub async fn ai_open_stats_window(app: AppHandle) -> CmdResult<()> {
     crate::ai_stats_window::open(&app)
 }
 

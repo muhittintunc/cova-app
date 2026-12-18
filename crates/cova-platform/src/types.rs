@@ -4,6 +4,15 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RawWindow(pub isize);
 
+/// Görev çubuğunda görünen, geçiş yapılabilir bir uygulama penceresi.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppWindow {
+    pub window: RawWindow,
+    pub title: String,
+    /// Yürütülebilir dosyanın adı (`chrome.exe`); okunamazsa boş.
+    pub exe: String,
+}
+
 /// Bir yeteneğin bu platformdaki desteği. `Unsupported` olan kontrol arayüzde gösterilmez.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Support {

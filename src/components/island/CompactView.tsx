@@ -15,13 +15,14 @@ export function CompactView({ layout }: { layout: CompactLayout }) {
         edge === "bottom" ? "items-end pb-0.5" : "items-start pt-0.5"
       }`}
     >
-      <div className="flex min-w-0 items-center self-center">
+      {/* Dar kubbede bilgiler gözlere yaslanır; kenardaki kavisle kesilmez. */}
+      <div className="flex min-w-0 items-center justify-end self-center">
         {layout.leading && (
           <ActivityChip activity={layout.leading} side="leading" />
         )}
       </div>
       <CreatureEyes edge={edge} privacy={layout.privacy} />
-      <div className="flex min-w-0 items-center justify-end self-center">
+      <div className="flex min-w-0 items-center justify-start self-center">
         {layout.trailing && (
           <ActivityChip activity={layout.trailing} side="trailing" />
         )}

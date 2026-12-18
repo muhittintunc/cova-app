@@ -3,6 +3,7 @@ import type { IslandPlacement } from "../ipc/bindings/IslandPlacement";
 import {
   DEFAULT_PLACEMENT,
   LINE_HIT_HEIGHT,
+  LINE_HIT_WIDTH,
   LINE_SHAPE,
   NOTIFICATION_SHAPE,
   SHAPES,
@@ -44,19 +45,19 @@ describe("ada geometrisi", () => {
     expect(frameSize(0.8).width).toBeCloseTo(WINDOW_WIDTH / 0.8);
   });
 
-  it("boşta kenardan bakan yaratık: ~64×16 yarım elips, kompakt iki bilgiye yetecek kadar", () => {
-    expect(SHAPES.idle.width).toBeGreaterThanOrEqual(56);
-    expect(SHAPES.idle.width).toBeLessThanOrEqual(72);
-    expect(SHAPES.idle.height).toBeGreaterThanOrEqual(14);
-    expect(SHAPES.idle.height).toBeLessThanOrEqual(18);
-    // Kemer tam yarım elipstir: yatay yarıçap yarı genişlik, dikey yükseklik.
+  it("boşta dar, tam yarım daire bir mağara ağzı; kompakt da dar bir kubbe", () => {
+    // Tam yarım daire: genişlik yüksekliğin iki katı, kemer yarı genişlik.
+    expect(SHAPES.idle.width).toBe(SHAPES.idle.height * 2);
     expect(SHAPES.idle.arch).toEqual({
       rx: SHAPES.idle.width / 2,
       ry: SHAPES.idle.height,
     });
     // Rust tarafındaki bekleme yarı genişliğiyle aynı (cova-core/dock.rs).
-    expect(SHAPES.idle.width / 2).toBe(32);
+    expect(SHAPES.idle.width / 2).toBe(28);
     expect(SHAPES.compact.width).toBeGreaterThan(SHAPES.idle.width);
+    expect(SHAPES.compact.width).toBeLessThanOrEqual(170);
+    // Otomatik gizlemede de düz çizgi değil minik bir yarım ay kalır.
+    expect(LINE_SHAPE.arch.rx).toBe(LINE_SHAPE.width / 2);
     expect(SHAPES.expanded.height).toBeLessThan(WINDOW_HEIGHT);
   });
 
@@ -96,6 +97,9 @@ describe("ada geometrisi", () => {
     const r = hitRegion(LINE_SHAPE, 1, at(380));
     expect(r.height).toBe(LINE_HIT_HEIGHT);
     expect(r.y + r.height).toBe(WINDOW_HEIGHT);
+    // Minik ağız yatayda da yakalanabilir genişliğe büyür ve ortada kalır.
+    expect(r.width).toBe(LINE_HIT_WIDTH);
+    expect(r.x + r.width / 2).toBe(380);
   });
 
   it("kemer tabanın karşısındadır", () => {
@@ -103,7 +107,7 @@ describe("ada geometrisi", () => {
     expect(bottom.tl.rx).toBeGreaterThan(bottom.bl.rx);
     const top = cornersFor(SHAPES.idle, "top");
     expect(top.bl.ry).toBeGreaterThan(top.tl.ry);
-    expect(borderRadiusCss(bottom)).toBe("32px 32px 0px 0px / 16px 16px 0px 0px");
+    expect(borderRadiusCss(bottom)).toBe("28px 28px 0px 0px / 28px 28px 0px 0px");
   });
 
   it("bildirim ve otomatik gizleme biçimleri", () => {

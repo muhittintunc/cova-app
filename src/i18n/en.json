@@ -32,6 +32,8 @@
     "screenshot_demo": "Screenshot"
   },
   "tabs": {
+    "assistant": "Assistant",
+    "apps": "Apps",
     "media": "Media",
     "ai": "AI",
     "system": "System",
@@ -644,5 +646,36 @@
     "empty": "No Claude Code history yet",
     "emptyHint": "Claude Code sessions show up here once they build up under .claude/projects.",
     "footnote": "Read {{files}} session files since {{since}}. Cost is an estimate at API list prices; it doesn't show your subscription fee."
+  },
+  "assistant": {
+    "greetNight": "Good night",
+    "greetMorning": "Good morning",
+    "greetAfternoon": "Good afternoon",
+    "greetEvening": "Good evening",
+    "note": "Quick note",
+    "clipboard": "Clipboard",
+    "focusStart": "Focus 25 min",
+    "focusPause": "Pause",
+    "focusResume": "Resume",
+    "focusStudio": "Focus Studio",
+    "aiStats": "AI usage",
+    "settings": "Settings",
+    "focusLeft": "Focus: {{time}} left",
+    "breakLeft": "Break: {{time}} left",
+    "focusToday": "{{minutes}} min of focus today",
+    "focusNone": "No focus yet today",
+    "todoTitle": "Today's to-dos",
+    "todoOpen": "{{count}} open",
+    "todoPlaceholder": "Add a to-do…",
+    "todoAdd": "Add",
+    "todoRemove": "Remove",
+    "todoEmpty": "Nothing yet. Type it and press Enter."
+  },
+  "apps": {
+    "title": "Open apps",
+    "refresh": "Refresh",
+    "empty": "No open app windows.",
+    "failed": "Couldn't read windows.",
+    "switchTo": "Switch to {{name}}"
   }
 }

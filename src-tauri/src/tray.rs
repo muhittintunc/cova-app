@@ -242,20 +242,15 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
         }
         ("toggle", None) => crate::toggle_island(app),
         ("mic_mute", None) => toggle_mic(app),
-        ("settings", None) => {
-            if let Err(e) = crate::settings_window::open(app, None) {
-                tracing::warn!("ayarlar penceresi açılamadı: {e}");
-            }
-        }
+        // Pencereler menü işleyicisinin içinde oluşturulmaz (donma; bkz. `open_window_async`).
+        ("settings", None) => crate::open_window_async(app, "ayarlar penceresi", |a| {
+            crate::settings_window::open(a, None)
+        }),
         ("focus", None) => {
-            if let Err(e) = crate::focus_window::open(app) {
-                tracing::warn!("odak penceresi açılamadı: {e}");
-            }
+            crate::open_window_async(app, "odak penceresi", crate::focus_window::open);
         }
         ("ai_stats", None) => {
-            if let Err(e) = crate::ai_stats_window::open(app) {
-                tracing::warn!("AI paneli açılamadı: {e}");
-            }
+            crate::open_window_async(app, "AI paneli", crate::ai_stats_window::open);
         }
         ("quit", None) => app.exit(0),
         _ => {}

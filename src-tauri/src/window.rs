@@ -389,6 +389,8 @@ pub fn spawn_pointer_loop(
         .spawn(move || {
             let mut click_through = true;
             let mut last_state = PointerState::default();
+            // Ada penceresi uygulama boyunca yaşar; tanıtıcı bir kez alınır.
+            let raw = crate::productivity::island_raw(&app);
             while !stop.load(Ordering::Relaxed) {
                 let Some(win) = island(&app) else {
                     break;
@@ -397,21 +399,31 @@ pub fn spawn_pointer_loop(
                     std::thread::sleep(Duration::from_millis(250));
                     continue;
                 }
-                let sample = match (
-                    app.cursor_position(),
-                    win.outer_position(),
-                    win.scale_factor(),
-                ) {
-                    (Ok(c), Ok(p), Ok(scale)) if scale > 0.0 => PointerSample {
-                        now_ms: now_ms(),
-                        x: (c.x - f64::from(p.x)) / scale,
-                        y: (c.y - f64::from(p.y)) / scale,
-                        primary_down: shell.primary_button_down(),
-                    },
-                    _ => {
-                        std::thread::sleep(Duration::from_millis(250));
-                        continue;
+                // Önce Win32'den doğrudan (ana iş parçacığına gitmeden); Windows dışında
+                // Tauri getter'larına düşülür. Eskiden her adımda üç senkron getter
+                // ~60 Hz'de ana iş parçacığını meşgul edip hover'da takılmaya yol açıyordu.
+                let pos = raw.and_then(|r| shell.pointer_in_window(r)).or_else(|| {
+                    match (
+                        app.cursor_position(),
+                        win.outer_position(),
+                        win.scale_factor(),
+                    ) {
+                        (Ok(c), Ok(p), Ok(scale)) if scale > 0.0 => Some((
+                            (c.x - f64::from(p.x)) / scale,
+                            (c.y - f64::from(p.y)) / scale,
+                        )),
+                        _ => None,
                     }
+                });
+                let Some((x, y)) = pos else {
+                    std::thread::sleep(Duration::from_millis(250));
+                    continue;
+                };
+                let sample = PointerSample {
+                    now_ms: now_ms(),
+                    x,
+                    y,
+                    primary_down: shell.primary_button_down(),
                 };
                 let dragging = pump_drag(&app, sample.primary_down);
                 let decision = tracker.lock().step(sample);

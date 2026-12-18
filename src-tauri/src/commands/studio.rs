@@ -8,20 +8,23 @@ use tauri::AppHandle;
 
 use crate::error::CmdResult;
 
+// Pencere açan/kapatan komutlar `async`tır: Windows'ta senkron komut ana iş
+// parçacığında çalışır ve orada pencere oluşturmak uygulamayı kilitler (wry#583).
+
 #[tauri::command]
-pub fn settings_open_window(app: AppHandle, route: Option<String>) -> CmdResult<()> {
+pub async fn settings_open_window(app: AppHandle, route: Option<String>) -> CmdResult<()> {
     crate::settings_window::open(&app, route.as_deref())
 }
 
 /// Odak Stüdyosu penceresini açar (ada, tepsi ve Ayarlar'dan).
 #[tauri::command]
-pub fn focus_open_window(app: AppHandle) -> CmdResult<()> {
+pub async fn focus_open_window(app: AppHandle) -> CmdResult<()> {
     crate::focus_window::open(&app)
 }
 
 /// Sihirbaz bitti: bir daha gösterilmez ve pencere kapanır.
 #[tauri::command]
-pub fn onboarding_finish(app: AppHandle) -> CmdResult<Settings> {
+pub async fn onboarding_finish(app: AppHandle) -> CmdResult<Settings> {
     let s = crate::update_settings(&app, &json!({ "onboarding": { "completed": true } }))?;
     crate::settings_window::close(&app);
     Ok(s)

@@ -166,20 +166,44 @@ body,
  * kabartıdır; görev çubuğu çizgisinden yukarı yumuşakça yükselir. İçinden bakan
  * gözler duruma göre renk alır (`--eye`) ve hafifçe parlar.
  */
-.island-surface.cave[data-mode="idle"] {
-  background: #040406;
+/* Mağara: ağız kenarında ince bir taş kenarı, içeri doğru koyulaşan derinlik. */
+.island-surface.cave[data-mode="idle"],
+.island-surface.cave[data-mode="compact"] {
   border-color: transparent;
   box-shadow:
     0 -3px 10px rgb(0 0 0 / 0.35),
-    inset 0 1px 0 rgb(255 255 255 / 0.05);
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    inset 0 0 10px 2px rgb(0 0 0 / 0.9);
+}
+
+.island-surface.cave[data-mode="idle"][data-edge="top"],
+.island-surface.cave[data-mode="compact"][data-edge="top"] {
+  background: radial-gradient(
+    ellipse 70% 120% at 50% 0%,
+    #000 35%,
+    #0b0b12 75%,
+    #17171f 100%
+  );
+}
+
+.island-surface.cave[data-mode="idle"][data-edge="bottom"],
+.island-surface.cave[data-mode="compact"][data-edge="bottom"] {
+  background: radial-gradient(
+    ellipse 70% 120% at 50% 100%,
+    #000 35%,
+    #0b0b12 75%,
+    #17171f 100%
+  );
 }
 
 .island-surface.cave[data-mode="idle"] .cave-glow {
   opacity: calc(var(--cave-glow-opacity) * 0.45);
 }
 
+/* Karanlık mağaradan belirgin bakan gözler: çift parıltı. */
 .creature-eyes {
-  filter: drop-shadow(0 0 2px var(--eye)) drop-shadow(0 0 5px var(--eye));
+  filter: drop-shadow(0 0 1.5px var(--eye)) drop-shadow(0 0 4px var(--eye))
+    drop-shadow(0 0 9px color-mix(in oklab, var(--eye) 55%, transparent));
   transition: filter 400ms ease;
 }
 
@@ -206,18 +230,15 @@ body,
   }
 }
 
-/* Otomatik gizleme: ada ince bir ışık çizgisine iner. */
+/* Otomatik gizleme: ada kenarda hafifçe parlayan minik bir yarım aya (mağara
+   ağzı) iner; düz bir çizgi değildir. */
 .island-surface.cave[data-shape="line"] {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--cave-glow) 30%,
-    var(--cave-glow) 70%,
-    transparent
-  );
+  background: #040406;
   border-color: transparent;
-  box-shadow: 0 0 10px color-mix(in oklab, var(--cave-glow) 70%, transparent);
-  opacity: 0.85;
+  box-shadow:
+    0 0 8px color-mix(in oklab, var(--cave-glow) 55%, transparent),
+    inset 0 0 4px color-mix(in oklab, var(--cave-glow) 60%, transparent);
+  opacity: 0.9;
 }
 
 .island-surface.cave[data-shape="line"] .cave-glow {
