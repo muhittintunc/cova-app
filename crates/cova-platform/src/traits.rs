@@ -118,6 +118,11 @@ pub trait WindowShell: Send + Sync {
     fn pointer_in_window(&self, _window: RawWindow) -> Option<(f64, f64)> {
         None
     }
+    /// Geçiş yapılabilir uygulama pencereleri, en son kullanılan önce (Uygulamalar
+    /// sekmesi). Cova'nın kendi pencereleri listede yoktur. Desteklenmiyorsa boş.
+    fn app_windows(&self) -> Vec<crate::types::AppWindow> {
+        Vec::new()
+    }
 }
 
 /// Pano izleme, yazma ve yapıştırma (Modül E).

@@ -33,6 +33,7 @@
   },
   "tabs": {
     "assistant": "Asistan",
+    "apps": "Uygulama",
     "media": "Medya",
     "ai": "AI",
     "system": "Sistem",
@@ -669,5 +670,12 @@
     "todoAdd": "Ekle",
     "todoRemove": "Sil",
     "todoEmpty": "Liste boş. Aklındakini yaz, Enter'a bas."
+  },
+  "apps": {
+    "title": "Açık uygulamalar",
+    "refresh": "Yenile",
+    "empty": "Açık uygulama penceresi yok.",
+    "failed": "Pencereler okunamadı.",
+    "switchTo": "{{name}} penceresine geç"
   }
 }

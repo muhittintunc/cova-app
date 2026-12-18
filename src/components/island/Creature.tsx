@@ -76,10 +76,13 @@ export function useBlink(enabled: boolean): boolean {
 const VIEW_W = 36;
 const VIEW_H = 20;
 const EYE_DX = 7.5;
-const EYE_RX = 3.6;
-const EYE_RY = 4.4;
-const PUPIL_R = 1.6;
-const PUPIL_SHIFT_X = 1.1;
+const EYE_RX = 4;
+const EYE_RY = 4.9;
+const PUPIL_R = 1.85;
+/** Göz bebeğindeki parlak ışık noktası: gözü canlı ve belirgin gösterir. */
+const GLINT_R = 0.65;
+// En uç bakışta (±2 adım) bebek gözün içinde kalır: 2 × 1.05 + 1.85 ≤ 4.
+const PUPIL_SHIFT_X = 1.05;
 const PUPIL_SHIFT_Y = 0.8;
 
 /** Odak halkası: gözlerin çevresinde yuvarlak köşeli ince bir çizgi. */
@@ -179,6 +182,14 @@ export function CreatureEyes({
             cy={eyeY}
             r={PUPIL_R}
             fill="#0b0b10"
+            style={{ transform: `translate(${String(gx)}px, ${String(gy)}px)` }}
+          />
+          <circle
+            className="creature-pupil creature-glint"
+            cx={cx + dx + 0.7}
+            cy={eyeY - 0.8}
+            r={GLINT_R}
+            fill="#ffffff"
             style={{ transform: `translate(${String(gx)}px, ${String(gy)}px)` }}
           />
         </g>

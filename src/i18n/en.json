@@ -33,6 +33,7 @@
   },
   "tabs": {
     "assistant": "Assistant",
+    "apps": "Apps",
     "media": "Media",
     "ai": "AI",
     "system": "System",
@@ -669,5 +670,12 @@
     "todoAdd": "Add",
     "todoRemove": "Remove",
     "todoEmpty": "Nothing yet. Type it and press Enter."
+  },
+  "apps": {
+    "title": "Open apps",
+    "refresh": "Refresh",
+    "empty": "No open app windows.",
+    "failed": "Couldn't read windows.",
+    "switchTo": "Switch to {{name}}"
   }
 }

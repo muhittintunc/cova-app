@@ -68,8 +68,20 @@ export interface SettingsImportResult {
   lockedFeatures: Feature[];
 }
 
+/** `apps_list` öğesi (`src-tauri/src/commands/apps.rs::AppWindowView`). */
+export interface AppWindowView {
+  /** Pencere tanıtıcısı; `apps_activate`'e geri verilir. */
+  id: number;
+  title: string;
+  /** `chrome.exe` gibi; okunamazsa boş. */
+  exe: string;
+}
+
 export const commands = {
   appInfo: () => call<AppInfo>("app_info"),
+  // Uygulamalar sekmesi: açık pencereler arasında geçiş
+  appsList: () => call<AppWindowView[]>("apps_list"),
+  appsActivate: (id: number) => call<null>("apps_activate", { id }),
   snapshot: () => call<IslandSnapshot>("island_get_snapshot"),
   setHitRegion: (rect: LogicalRect) =>
     call<null>("island_set_hit_region", { rect }),

@@ -128,8 +128,9 @@ pub const DEFAULT_SHELF_DWELL_MS: u32 = 180;
 pub const MIN_SHELF_DWELL_MS: u32 = 120;
 pub const MAX_SHELF_DWELL_MS: u32 = 400;
 
-/// Gözlerin imleci izlediği uzaklık (ağzın merkezinden, mantıksal px).
-pub const GAZE_RADIUS: f64 = 260.0;
+/// Gözlerin imleci izlediği uzaklık (ağzın merkezinden, mantıksal px). 18 Aralık
+/// 2026: gözler fareyi ekranın hemen her yerinde izler (eskiden 260 px).
+pub const GAZE_RADIUS: f64 = 2000.0;
 /// Bir bakış adımına karşılık gelen yatay ve dikey uzaklık (mantıksal px).
 const GAZE_STEP_X: f64 = 70.0;
 const GAZE_STEP_Y: f64 = 45.0;
@@ -433,7 +434,7 @@ mod tests {
     }
 
     #[test]
-    fn eyes_follow_a_nearby_cursor_only() {
+    fn eyes_follow_the_cursor_across_the_screen() {
         let region = LogicalRect::new(348.0, 404.0, 64.0, 16.0); // merkez (380, 412)
         assert_eq!(gaze_toward(region, 380.0, 412.0), Some(Gaze { x: 0, y: 0 }));
         assert_eq!(gaze_toward(region, 450.0, 412.0), Some(Gaze { x: 1, y: 0 }));
@@ -442,13 +443,25 @@ mod tests {
             Some(Gaze { x: -2, y: -2 }),
             "adımlar sınırlanır"
         );
-        assert_eq!(gaze_toward(region, 380.0, 0.0), None, "uzakta ortaya döner");
+        // Ekranın öbür ucundaki imleç de izlenir (yön adımları sınırlı kalır).
+        assert_eq!(
+            gaze_toward(region, 1900.0, 412.0),
+            Some(Gaze { x: 2, y: 0 }),
+            "uzaktaki imleç de izlenir"
+        );
+        assert_eq!(
+            gaze_toward(region, 380.0, -3000.0),
+            None,
+            "çok uzakta ortaya döner"
+        );
         assert_eq!(gaze_toward(region, f64::NAN, 0.0), None);
 
         let mut t = tracker();
         let near = t.step(sample(0, 380.0, 60.0, false));
         assert_eq!(near.state.gaze, Some(Gaze { x: 0, y: 1 }));
-        let far = t.step(sample(10, 10.0, 400.0, false));
+        let mid = t.step(sample(10, 10.0, 400.0, false));
+        assert_eq!(mid.state.gaze, Some(Gaze { x: -2, y: 2 }));
+        let far = t.step(sample(20, -3000.0, 400.0, false));
         assert_eq!(far.state.gaze, None);
     }
 

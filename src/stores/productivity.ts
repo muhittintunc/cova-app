@@ -7,6 +7,7 @@ import type { SkipReason } from "../ipc/bindings/SkipReason";
 
 export type ExpandedTab =
   | "assistant"
+  | "apps"
   | "media"
   | "ai"
   | "system"

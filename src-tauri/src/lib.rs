@@ -416,6 +416,8 @@ pub fn run() {
             productivity::clipboard_copy_transformed,
             productivity::clipboard_search_focus,
             productivity::clipboard_search_blur,
+            commands::apps::apps_list,
+            commands::apps::apps_activate,
             productivity::assistant_input_focus,
             productivity::assistant_input_blur,
             productivity::scratchpad_load,
