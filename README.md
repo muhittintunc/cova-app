@@ -72,7 +72,26 @@ Chrome veya Edge (Manifest V3):
 
 Sayfa yapısı değiştiyse uzantı Cova'ya "seçici eşleşmedi" (`selector_miss`)
 bildirir ve AI panelinde bir uyarı görünür. O durumda
-`extensions/cova-claude-bridge/selectors.json` güncellenmelidir.
+`extensions/cova-claude-bridge/selectors.json` güncellenmelidir. Okuma sırayla
+ilerleme çubukları, erişilebilirlik etiketleri, metin ve yapısal arama ile
+denenir.
+
+İsteğe bağlı olarak uzantı, imzalı bir `selectors.json` güncellemesini günde bir
+kez indirebilir. Bu özellik varsayılan kapalıdır: yalnızca uzantı
+`COVA_SELECTORS_URL` ve `COVA_SELECTORS_PUBKEY` ile derlenirse açılır pencerede
+bir anahtar görünür ve kullanıcı açarsa çalışır. Zarf üretmek için
+`extensions/cova-claude-bridge/scripts/sign-selectors.mjs` kullanılır
+(ARCHITECTURE.md §27.6).
+
+### Claude planı ve AI Kullanım Paneli
+
+Ayarlar > AI'da planını seç (Claude Pro, Max 5x, Max 20x ya da özel bütçe);
+köprü yokken Cova 5 saatlik yüzdeyi bu bütçeye göre `~%` olarak tahmin eder.
+Hazır bütçeler Anthropic'in resmî rakamı değil, topluluk tahminidir. Tepsideki
+**AI Kullanım Paneli** Claude Code geçmişini gün, hafta ve ay olarak, proje ve
+model kırılımıyla ve API liste fiyatlarıyla tahmini maliyetle gösterir. %80,
+%95 ve limit yenilenmesinde Windows bildirimi gelir (Ayarlar > AI'dan
+kapatılabilir).
 
 ## İlk açılış ve ayarlar
 
@@ -134,12 +153,18 @@ Varsayılan kısayollar:
 
 ## Free ve Pro
 
+İlk kurulumda **7 günlük Pro denemesi** başlar; kalan gün Ayarlar > Lisans'ta
+görünür.
+
 | Free | Pro |
 |---|---|
 | Medya (SMTC), ses/parlaklık HUD, gizlilik noktaları, batarya ve Bluetooth bildirimleri | Tarayıcı köprüsü (kesin kullanım) |
 | Pomodoro (Odak Stüdyosu), Hızlı not | Anthropic Admin API |
-| 2 tema (Obsidian Dark, Pure OLED) | Drop Shelf, Akıllı pano |
-| Yerel Claude CLI'dan tahmini kullanım | Tüm temalar, monitör seçimi |
+| Drop Shelf (3 öğe), Akıllı pano (5 öğe) | Sınırsız raf ve pano (200 öğelik güvenlik tavanı) |
+| 2 tema (Obsidian Dark, Pure OLED) | Tüm temalar, monitör seçimi |
+| Yerel Claude CLI'dan tahmini kullanım, AI Kullanım Paneli | |
+
+Kilitli her özellik kartında **Pro'ya Geç** düğmesi Lisans sayfasına götürür.
 
 Satın alma henüz yok (Lemon Squeezy arayüzü hazır, bağlı değil). Kişisel ve
 geliştirme kullanımı için **Ayarlar > Lisans > Tüm Pro özellikleri aç

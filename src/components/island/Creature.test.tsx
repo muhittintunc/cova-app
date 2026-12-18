@@ -28,7 +28,16 @@ function mount(node: ReactNode) {
 const noPrivacy = { mic: false, camera: false };
 
 function ai(alert: AiState["alert"]): AiState {
-  return { active: false, usages: [], alert, cli: null, plan: null, sources: [] };
+  return {
+    active: false,
+    usages: [],
+    alert,
+    cli: null,
+    plan: null,
+    sources: [],
+    budget: null,
+    cliStatus: null,
+  };
 }
 
 beforeEach(async () => {

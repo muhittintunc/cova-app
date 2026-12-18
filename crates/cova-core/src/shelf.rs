@@ -14,8 +14,11 @@ use ts_rs::TS;
 
 use crate::model::EpochMs;
 
-/// Raftaki en fazla öğe.
+/// Raftaki en fazla öğe (lisans uygulanmadan önceki varsayılan).
 pub const SHELF_CAPACITY: usize = 10;
+/// Aşama 2: Pro'da raf "sınırsız"dır; bellek ve geçici klasör için güvenlik
+/// sınırı bu kadardır.
+pub const PRO_SHELF_CAPACITY: usize = 200;
 /// Rafa bırakılabilecek en uzun metin (bayt). Daha uzunu reddedilir.
 pub const MAX_SHELF_TEXT_BYTES: usize = 1024 * 1024;
 /// Rafa bırakılabilecek en büyük görsel (bayt).
@@ -249,6 +252,8 @@ pub struct Shelf {
     /// En yeni önde.
     items: VecDeque<ShelfItem>,
     next_id: u64,
+    /// Lisansın verdiği sınır; `None` = [`SHELF_CAPACITY`].
+    limit: Option<usize>,
 }
 
 impl Shelf {
@@ -256,7 +261,30 @@ impl Shelf {
         Self {
             items: VecDeque::new(),
             next_id: 1,
+            limit: None,
         }
+    }
+
+    pub fn capacity(&self) -> usize {
+        self.limit.unwrap_or(SHELF_CAPACITY).max(1)
+    }
+
+    /// Aşama 2: lisans sınırını uygular (Free 3, Pro [`PRO_SHELF_CAPACITY`]).
+    /// Sığmayan en eski öğeler çıkar ve döner (sahipli dosyaları silinmelidir).
+    pub fn set_capacity(&mut self, capacity: Option<usize>) -> Vec<ShelfItem> {
+        self.limit = Some(capacity.unwrap_or(PRO_SHELF_CAPACITY));
+        self.evict_over()
+    }
+
+    fn evict_over(&mut self) -> Vec<ShelfItem> {
+        let cap = self.capacity();
+        let mut out = Vec::new();
+        while self.items.len() > cap {
+            if let Some(old) = self.items.pop_back() {
+                out.push(old);
+            }
+        }
+        out
     }
 
     /// Sıradaki öğenin alacağı kimlik (geçici dosya adı için).
@@ -317,11 +345,7 @@ impl Shelf {
             self.items.push_front(item.clone());
             out.added.push(item);
         }
-        while self.items.len() > SHELF_CAPACITY {
-            if let Some(old) = self.items.pop_back() {
-                out.evicted.push(old);
-            }
-        }
+        out.evicted.extend(self.evict_over());
         // Aynı işlemde eklenip hemen düşen öğe "eklendi" listesinde kalmasın.
         out.added
             .retain(|a| !out.evicted.iter().any(|e| e.id == a.id));
@@ -444,5 +468,22 @@ mod tests {
         assert_eq!(s.remove(1), None);
         assert_eq!(s.clear().len(), 1);
         assert!(s.is_empty());
+    }
+
+    #[test]
+    fn free_capacity_is_three_and_pro_is_large() {
+        let mut s = Shelf::new();
+        for i in 0..5 {
+            s.push(vec![file(&format!("C:\\{i}.txt"))], 0);
+        }
+        assert_eq!(s.len(), 5);
+        let gone = s.set_capacity(Some(3));
+        assert_eq!(gone.len(), 2);
+        assert_eq!(s.len(), 3);
+        let out = s.push(vec![file("C:\\new.txt")], 1);
+        assert_eq!(out.evicted.len(), 1, "FIFO: en eski çıkar");
+        assert_eq!(s.len(), 3);
+        assert!(s.set_capacity(None).is_empty());
+        assert_eq!(s.capacity(), PRO_SHELF_CAPACITY);
     }
 }

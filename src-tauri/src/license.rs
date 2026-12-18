@@ -5,7 +5,8 @@
 //! ağa gönderilmez. Satın alma (LemonSqueezy) henüz bağlı değildir.
 
 use cova_core::license::{
-    self, DevKeyClaims, Entitlements, Feature, LicenseError, LicenseView, key_hint,
+    self, DevKeyClaims, Entitlements, Feature, LicenseError, LicenseSource, LicenseView,
+    TrialClock, key_hint,
 };
 use cova_core::settings::Settings;
 use cova_platform::PlatformServices;
@@ -18,6 +19,11 @@ use crate::state::AppState;
 
 /// Kasadaki geliştirici anahtarının adı.
 pub const SECRET_NAME: &str = "license_key";
+/// Aşama 2: deneme başlangıcının kasadaki kopyası. Ayar dosyası silinse de
+/// deneme yeniden başlamasın diye ikisinden erken olanı geçerlidir.
+pub const TRIAL_SECRET: &str = "trial_started_at";
+/// Deneme bitişini yakalamak için yoklama aralığı (uyku/hazırda bekletmeye dayanıklı).
+const TRIAL_CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
 /// Tek tık kilit açma bu derlemede var mı.
 pub const DEV_UNLOCK_AVAILABLE: bool = cfg!(not(feature = "hide-dev-unlock"));
@@ -69,7 +75,7 @@ pub struct DevVerifier;
 impl LicenseVerifier for DevVerifier {
     fn activate(&self, key: &str) -> Result<Entitlements, LicenseError> {
         let claims = verify_key(key)?;
-        Ok(license::resolve(false, false, Some(&claims)))
+        Ok(license::resolve(false, false, Some(&claims), None))
     }
 }
 
@@ -91,6 +97,30 @@ fn verify_key(key: &str) -> Result<DevKeyClaims, LicenseError> {
     }
     let vk = dev_verifier().ok_or(LicenseError::NoVerifier)?;
     license::verify_dev_key(key, &vk, now_unix_s())
+}
+
+/// İlk açılışta 7 günlük Pro denemesini başlatır; sonraki açılışlarda ayardaki
+/// ve kasadaki başlangıcı eşitler. Ayar değiştiyse `true` döner (çağıran kaydeder).
+pub fn ensure_trial(services: &PlatformServices, settings: &mut Settings) -> bool {
+    let now = now_unix_s();
+    let vault = match services.secrets.get(TRIAL_SECRET) {
+        Ok(v) => v.and_then(|v| v.trim().parse::<u64>().ok()),
+        Err(e) => {
+            tracing::warn!("deneme kaydı kasadan okunamadı: {e}");
+            None
+        }
+    };
+    let start = license::trial_start(settings.license.trial_started_at, vault, now);
+    if vault != Some(start)
+        && let Err(e) = services.secrets.set(TRIAL_SECRET, &start.to_string())
+    {
+        tracing::warn!("deneme kaydı kasaya yazılamadı: {e}");
+    }
+    if settings.license.trial_started_at == Some(start) {
+        return false;
+    }
+    settings.license.trial_started_at = Some(start);
+    true
 }
 
 /// Kasadaki anahtar ve ayara göre yetki. İkinci değer, kasadaki anahtar artık
@@ -116,6 +146,13 @@ pub fn compute(
             DEV_UNLOCK_AVAILABLE,
             settings.license.dev_unlock,
             claims.as_ref(),
+            settings
+                .license
+                .trial_started_at
+                .map(|started_at| TrialClock {
+                    started_at,
+                    now_s: now_unix_s(),
+                }),
         ),
         err,
     )
@@ -133,7 +170,38 @@ pub fn view(app: &AppHandle) -> LicenseView {
         dev_key_supported: dev_verifier().is_some(),
         key_hint: s.license.key_hint.clone(),
         key_error: err.map(|e| e.key().to_owned()),
+        trial_ends_at: s.license.trial_started_at.map(license::trial_ends_at),
+        trial_days_left: s
+            .license
+            .trial_started_at
+            .map(|t| license::trial_days_left(t, now_unix_s())),
+        free_shelf_limit: u32::try_from(license::FREE_SHELF_LIMIT).unwrap_or(u32::MAX),
+        free_clipboard_limit: u32::try_from(license::FREE_CLIPBOARD_LIMIT).unwrap_or(u32::MAX),
     }
+}
+
+/// Deneme bitince yetkiyi Free'ye indirir. Bilgisayar uykudan uyansa da
+/// kaçmasın diye bekleme yerine aralıklı yoklama kullanılır.
+pub fn spawn_trial_watch(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut tick = tokio::time::interval(TRIAL_CHECK_EVERY);
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            tick.tick().await;
+            let ended = {
+                let ent = app.state::<AppState>().license.lock().clone();
+                ent.source == LicenseSource::Trial
+                    && ent.valid_until.is_some_and(|u| now_unix_s() >= u)
+            };
+            if ended {
+                tracing::info!("Pro denemesi bitti; Free sürüme geçiliyor");
+                if let Err(e) = refresh(&app) {
+                    tracing::warn!("deneme sonu yenilemesi başarısız: {e}");
+                }
+            }
+        }
+    });
 }
 
 /// Yetkiyi yeniden hesaplar, ayarlara uygular ve arayüze yayınlar.
@@ -141,6 +209,11 @@ pub fn refresh(app: &AppHandle) -> CmdResult<LicenseView> {
     let state = app.state::<AppState>();
     let (ent, _) = compute(&state.services, &state.settings());
     *state.license.lock() = ent.clone();
+    // Raf ve pano sınırları (Free 3/5, Pro sınırsız) hemen uygulanır.
+    if state.productivity.apply_limits(&ent) {
+        crate::productivity::emit_shelf(app);
+        crate::productivity::emit_clipboard(app);
+    }
     let mut next = state.settings();
     let locked = license::enforce(&mut next, &ent);
     license::remember_auto_locked(&mut next, &locked);

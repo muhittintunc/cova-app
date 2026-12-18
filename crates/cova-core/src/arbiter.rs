@@ -318,6 +318,8 @@ mod tests {
             cli: None,
             plan: None,
             sources: Vec::new(),
+            budget: None,
+            cli_status: None,
         }
     }
 

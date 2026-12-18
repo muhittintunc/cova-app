@@ -182,7 +182,7 @@ pub enum Confidence {
     Estimated,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum UsageWindowKind {
@@ -341,6 +341,36 @@ pub struct AiState {
     /// Köprünün okuduğu plan adı (ör. "Max").
     pub plan: Option<String>,
     pub sources: Vec<AiSourceStatus>,
+    /// Ayarlar > AI'daki plandan gelen 5 saatlik bütçe (Aşama 2); `None` = bütçe yok.
+    pub budget: Option<crate::ai::plan::Budget>,
+    /// Claude Code oturumunun durumu (yalnızca son 30 dakikada yazılmış oturum).
+    pub cli_status: Option<CliStatus>,
+}
+
+/// Claude Code oturumunun son olaydan çıkarılan evresi (sezgisel, §27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SessionPhase {
+    /// Model yanıt üretiyor ya da bir araç çalışıyor.
+    Working,
+    /// Model bir araç çağırdı ve bir süredir sonuç gelmedi: büyük olasılıkla
+    /// kullanıcı onayı bekleniyor.
+    AwaitingApproval,
+    /// Model sırasını bitirdi.
+    Done,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CliStatus {
+    pub phase: SessionPhase,
+    /// Oturumun proje klasörünün adı (yolun son parçası).
+    pub project: Option<String>,
+    /// Son olayın zamanı.
+    #[ts(type = "number")]
+    pub since_ms: EpochMs,
 }
 
 /// `ai://alert`: uyarı seviyesi değiştiğinde bir kez gönderilir.
@@ -529,6 +559,16 @@ pub enum NotificationKind {
         phase: crate::focus::FocusPhase,
         next: crate::focus::FocusPhase,
     },
+    /// Aşama 2: Claude kullanımı %80 ya da %95 eşiğini geçti.
+    AiLimit {
+        level: AlertLevel,
+        /// Yuvarlanmış yüzde.
+        #[serde(rename = "usedPct")]
+        used_pct: u8,
+        estimated: bool,
+    },
+    /// Aşama 2: 5 saatlik pencere yenilendi.
+    AiReset,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

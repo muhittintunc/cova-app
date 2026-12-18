@@ -2,6 +2,10 @@
  * Uzantının kullandığı Chrome API'lerinin küçük, elle yazılmış tanımı.
  * (@types/chrome yerine; yalnızca burada kullanılan yüzey.)
  */
+/** Derleme anında `build.mjs` gömer; boşsa uzak seçici güncellemesi yoktur. */
+declare const __COVA_SELECTORS_URL__: string;
+declare const __COVA_SELECTORS_PUBKEY__: string;
+
 declare namespace chrome {
   namespace runtime {
     interface MessageSender {

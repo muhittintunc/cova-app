@@ -11,7 +11,8 @@
     "hud": "Volume/brightness overlay",
     "micMute": "Mute microphone",
     "settings": "Settings…",
-    "focus": "Focus Studio…"
+    "focus": "Focus Studio…",
+    "aiStats": "AI Usage Panel"
   },
   "theme": {
     "obsidian_dark": "Obsidian Dark",
@@ -75,7 +76,14 @@
     "cliLine": "Local CLI: {{messages}} messages · {{tokens}} tokens",
     "refresh": "Refresh",
     "noDataHint": "Shows up when you use Claude Code or pair the browser bridge.",
-    "noPctHint": "set a 5-hour budget to see a percentage"
+    "noPctHint": "pick your plan in Settings > AI for a percentage",
+    "phase": {
+      "working": "Claude is working",
+      "awaiting_approval": "Waiting for approval",
+      "done": "Done"
+    },
+    "staleBridge": "Last update: {{minutes}} min ago — click to refresh",
+    "openStats": "Usage panel"
   },
   "system": {
     "cpu": "CPU",
@@ -110,7 +118,10 @@
     "btBattery": "Battery {{pct}}%",
     "batteryLow": "Battery low: {{pct}}%",
     "focusDone": "Focus time is up, take a break",
-    "breakDone": "Break is over, back to focus"
+    "breakDone": "Break is over, back to focus",
+    "aiWarning": "Claude usage at warning level",
+    "aiCritical": "Claude limit almost reached",
+    "aiReset": "Claude limit has reset"
   },
   "privacy": {
     "mic": "Microphone in use: {{apps}}",
@@ -192,6 +203,17 @@
       "attemptsLeft_one": "{{count}} attempt left",
       "attemptsLeft_other": "{{count}} attempts left",
       "pairHint": "Enter the code in the Cova Claude Bridge extension popup."
+    },
+    "plan": {
+      "title": "Claude plan",
+      "preset": "{{name}} (~{{tokens}} tokens / 5 h)",
+      "custom": "Custom budget",
+      "pro": "Claude Pro",
+      "max5x": "Claude Max 5x",
+      "max20x": "Claude Max 20x",
+      "hint": "The budget is an estimate from community measurements (input + output tokens). Anthropic doesn't publish plan limits in tokens; with the bridge connected, the exact percentage is used.",
+      "customHint": "Enter your own 5-hour budget. Cache writes count too.",
+      "desktopNotifications": "Windows notifications (80%, 95% and reset)"
     }
   },
   "selectorMiss": {
@@ -213,7 +235,9 @@
       "too_large": "Item is too large for the shelf",
       "write_failed": "Couldn't save the item",
       "other": "Couldn't add this item to the shelf"
-    }
+    },
+    "freeLimit_one": "Free shelf is full ({{count}} item); a new item replaces the oldest",
+    "freeLimit_other": "Free shelf is full ({{count}} items); a new item replaces the oldest"
   },
   "focus": {
     "phase": {
@@ -263,7 +287,10 @@
       "app_blacklisted": "Copy from a blacklisted app wasn't saved",
       "empty": "Empty copy skipped",
       "too_large": "Copy too large, skipped"
-    }
+    },
+    "freeLimit_one": "Free: up to {{count}} item",
+    "freeLimit_other": "Free: up to {{count}} items",
+    "pinLocked": "Free pin limit reached"
   },
   "notes": {
     "title": "Quick Note",
@@ -322,7 +349,8 @@
     },
     "appearance": {
       "theme": "Theme",
-      "themeHint": "Free includes Obsidian Dark and Pure OLED."
+      "themeHint": "Free includes Obsidian Dark and Pure OLED.",
+      "themesLocked": "Other themes unlock with Pro."
     },
     "modules": {
       "hint": "The order decides which information the compact view shows first.",
@@ -390,7 +418,8 @@
       "free": "Free edition",
       "dev_unlock": "Developer unlock on",
       "dev_key": "Developer key",
-      "purchased": "Purchased license"
+      "purchased": "Purchased license",
+      "trial": "Pro trial"
     },
     "holder": "Holder: {{holder}}",
     "validUntil": "Valid until: {{date}}",
@@ -401,7 +430,9 @@
       "drop_shelf": "Drop Shelf",
       "clipboard_history": "Smart clipboard",
       "extra_themes": "All themes",
-      "multi_monitor_pick": "Monitor choice"
+      "multi_monitor_pick": "Monitor choice",
+      "unlimited_shelf": "Unlimited shelf",
+      "unlimited_clipboard": "Unlimited clipboard history"
     },
     "devUnlock": "Unlock all Pro features (developer)",
     "devUnlockHint": "For personal and development use. Turning it off switches Pro settings off.",
@@ -422,7 +453,12 @@
       "no_verifier": "This build has no key verifier.",
       "unsupported": "This key type isn't supported yet.",
       "unknown": "The key wasn't accepted."
-    }
+    },
+    "upgrade": "Upgrade to Pro",
+    "trialLeft_one": "Pro trial: {{count}} day left",
+    "trialLeft_other": "Pro trial: {{count}} days left",
+    "trialEnded": "Pro trial has ended",
+    "freeLimits": "Free: shelf {{shelf}} items, clipboard {{clipboard}} items"
   },
   "onboarding": {
     "step": "Step {{n}} of {{total}}",
@@ -491,5 +527,43 @@
     "blocks_other": "{{count}} focus blocks",
     "minutes": "{{minutes}} min",
     "hoursMinutes": "{{hours}} h {{minutes}} min"
+  },
+  "desktopNotify": {
+    "warningTitle": "Claude usage at {{pct}}%",
+    "criticalTitle": "Claude limit almost reached: {{pct}}%",
+    "thresholdBody": "Most of the 5-hour window is used.",
+    "resetTitle": "Claude limit reset",
+    "resetBody": "A new 5-hour window has started."
+  },
+  "aiStats": {
+    "windowTitle": "Cova AI Usage Panel",
+    "title": "AI Usage Panel",
+    "today": "Today",
+    "week": "This week",
+    "month": "This month",
+    "tileDetail": "{{cost}} · {{messages}} messages",
+    "period": "Period",
+    "periods": {
+      "day": "Daily",
+      "week": "Weekly",
+      "month": "Monthly"
+    },
+    "chart": {
+      "day": "Token use over the last 14 days",
+      "week": "Token use over the last 8 weeks",
+      "month": "Token use over the last 6 months"
+    },
+    "col": {
+      "period": "Period",
+      "tokens": "Tokens",
+      "messages": "Messages",
+      "cost": "Est. cost",
+      "name": "Name"
+    },
+    "byProject": "By project",
+    "byModel": "By model",
+    "empty": "No Claude Code history yet",
+    "emptyHint": "Claude Code sessions show up here once they build up under .claude/projects.",
+    "footnote": "Read {{files}} session files since {{since}}. Cost is an estimate at API list prices; it doesn't show your subscription fee."
   }
 }

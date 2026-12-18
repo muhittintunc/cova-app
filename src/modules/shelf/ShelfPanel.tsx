@@ -19,7 +19,7 @@ import { type DragEvent, type PointerEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { run } from "../../app/bridge";
 import { IconButton } from "../../components/ui/IconButton";
-import { ProLock } from "../../components/ui/ProLock";
+import { ProLock, UpgradeLink } from "../../components/ui/ProLock";
 import { locale } from "../../i18n";
 import type { ShelfItem } from "../../ipc/bindings/ShelfItem";
 import type { ShelfKind } from "../../ipc/bindings/ShelfKind";
@@ -31,7 +31,6 @@ import { useProductivityStore } from "../../stores/productivity";
 
 /** Dışarı sürüklemenin başlaması için gereken en az hareket (px). */
 const DRAG_THRESHOLD = 4;
-const SHELF_CAPACITY = 10;
 
 const ICONS: Record<ShelfKind, typeof File> = {
   file: File,
@@ -127,6 +126,9 @@ function ShelfPanelBody() {
   const rejected = useProductivityStore((s) => s.shelfRejected);
   const dragHover = useIslandStore((s) => s.machine.dragActive);
   const highlight = oleActive || dragHover;
+  const unlimited = useHasFeature("unlimited_shelf");
+  const freeLimit = useDataStore((s) => s.license?.freeShelfLimit ?? 3);
+  const full = !unlimited && items.length >= freeLimit;
 
   const onDragOver = (e: DragEvent) => {
     e.preventDefault();
@@ -149,8 +151,8 @@ function ShelfPanelBody() {
     >
       <div className="flex items-center gap-2 text-xs">
         <span className="font-semibold">{t("shelf.title")}</span>
-        <span className="text-muted tabular-nums">
-          {items.length}/{SHELF_CAPACITY}
+        <span data-testid="shelf-count" className="text-muted tabular-nums">
+          {unlimited ? items.length : `${items.length}/${freeLimit}`}
         </span>
         {rejected !== null && (
           <span role="alert" className="truncate text-[11px] text-[#f5a524]">
@@ -172,6 +174,18 @@ function ShelfPanelBody() {
           </IconButton>
         </div>
       </div>
+
+      {full && (
+        <p
+          data-testid="shelf-free-limit"
+          className="text-muted flex items-center gap-2 text-[10px]"
+        >
+          <span className="truncate">
+            {t("shelf.freeLimit", { count: freeLimit })}
+          </span>
+          <UpgradeLink testId="shelf-upgrade" />
+        </p>
+      )}
 
       {items.length === 0 ? (
         <div

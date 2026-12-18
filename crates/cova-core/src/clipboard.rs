@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::fullscreen::normalize_exe;
+use crate::license::ClipLimits;
 use crate::model::EpochMs;
 
 /// Sabitlenmemiş en fazla öğe.
@@ -62,6 +63,10 @@ pub struct ClipboardView {
     /// uygulama kapanınca kaybolur.
     pub pins_persisted: bool,
     pub enabled: bool,
+    /// Aşama 2: Free'de toplam öğe sınırı (sabitliler dahil); Pro'da `None`.
+    pub limit: Option<u32>,
+    /// Yeni bir öğe sabitlenebilir mi.
+    pub can_pin: bool,
 }
 
 /// Platformdan gelen ham pano okuması.
@@ -191,6 +196,7 @@ pub struct ClipHistory {
     /// En yeni önde.
     items: Vec<ClipItem>,
     next_id: u64,
+    limits: ClipLimits,
 }
 
 impl ClipHistory {
@@ -198,6 +204,44 @@ impl ClipHistory {
         Self {
             items: Vec::new(),
             next_id: 1,
+            limits: ClipLimits::default(),
+        }
+    }
+
+    pub fn limits(&self) -> ClipLimits {
+        self.limits
+    }
+
+    /// Aşama 2: lisansa göre sınırları uygular. Sabitli öğeler hiçbir zaman
+    /// silinmez (deneme bitince fazla sabitliler korunur, yalnızca yenisi
+    /// eklenemez); sabitlenmemiş geçmiş yeni sınıra kırpılır. Kırpılan sayıyı döner.
+    pub fn set_limits(&mut self, limits: ClipLimits) -> usize {
+        self.limits = limits;
+        let before = self.items.len();
+        self.trim();
+        before - self.items.len()
+    }
+
+    fn pinned_count(&self) -> usize {
+        self.items.iter().filter(|i| i.pinned).count()
+    }
+
+    /// Yeni bir öğe sabitlenebilir mi (Free sınırı).
+    pub fn can_pin(&self) -> bool {
+        self.limits
+            .max_pins()
+            .is_none_or(|max| self.pinned_count() < max)
+    }
+
+    /// Şu an tutulabilecek sabitlenmemiş öğe sayısı.
+    fn unpinned_cap(&self) -> usize {
+        match self.limits.total {
+            // Toplam sınır içinde sabitlilerden artan yer; en az bir son kopya.
+            Some(total) => total
+                .saturating_sub(self.pinned_count())
+                .max(1)
+                .min(self.limits.history),
+            None => self.limits.history,
         }
     }
 
@@ -247,18 +291,23 @@ impl ClipHistory {
     }
 
     fn trim(&mut self) {
+        let cap = self.unpinned_cap();
         let mut unpinned = 0usize;
         self.items.retain(|i| {
             if i.pinned {
                 return true;
             }
             unpinned += 1;
-            unpinned <= CLIP_HISTORY_LIMIT
+            unpinned <= cap
         });
     }
 
     /// Sabitler veya sabitlemeyi kaldırır. Sabitlilik değiştiyse `true`.
+    /// Free sınırı doluysa sabitlemez (`can_pin` ile önceden sorulabilir).
     pub fn set_pinned(&mut self, id: u64, pinned: bool) -> bool {
+        if pinned && !self.can_pin() {
+            return false;
+        }
         let changed = match self.items.iter_mut().find(|i| i.id == id) {
             Some(item) if item.pinned != pinned => {
                 item.pinned = pinned;
@@ -266,7 +315,7 @@ impl ClipHistory {
             }
             _ => false,
         };
-        if changed && !pinned {
+        if changed {
             self.trim();
         }
         changed
@@ -484,5 +533,48 @@ mod tests {
         let a = rec(&mut h, "a", 0);
         assert!(h.remove(a.id).is_some());
         assert!(h.remove(a.id).is_none());
+    }
+
+    fn clip(t: &str) -> NewClip {
+        NewClip {
+            kind: ClipKind::Text,
+            text: Some(t.into()),
+            files: Vec::new(),
+            source_app: None,
+        }
+    }
+
+    #[test]
+    fn free_limit_counts_pins_and_never_deletes_them() {
+        let free = ClipLimits {
+            history: 5,
+            total: Some(5),
+        };
+        let mut h = ClipHistory::new();
+        for i in 0..8 {
+            h.record(clip(&i.to_string()), i);
+        }
+        assert_eq!(h.set_limits(free), 3);
+        assert_eq!(h.items().len(), 5);
+        let ids: Vec<u64> = h.items().iter().map(|i| i.id).collect();
+        for id in &ids[..4] {
+            assert!(h.set_pinned(*id, true));
+        }
+        assert!(!h.can_pin(), "Free'de en çok 4 sabit");
+        assert!(!h.set_pinned(ids[4], true));
+        assert_eq!(h.items().len(), 5);
+        h.record(clip("yeni"), 99);
+        assert_eq!(h.items().len(), 5, "toplam 5'i geçmez");
+        assert_eq!(h.items()[0].text.as_deref(), Some("yeni"));
+        // Pro'da sabitlenen fazlası Free'ye dönünce silinmez.
+        h.set_limits(ClipLimits {
+            history: 200,
+            total: None,
+        });
+        let last = h.record(clip("pro"), 100).id;
+        assert!(h.set_pinned(last, true));
+        h.set_limits(free);
+        assert_eq!(h.pinned().len(), 5);
+        assert_eq!(h.items().len(), 6, "5 sabit + en az bir son kopya");
     }
 }

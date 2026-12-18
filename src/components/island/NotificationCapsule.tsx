@@ -1,6 +1,14 @@
-import { BatteryWarning, Bluetooth, BluetoothOff, Coffee, Timer } from "lucide-react";
+import {
+  BatteryWarning,
+  Bluetooth,
+  BluetoothOff,
+  Coffee,
+  Sparkles,
+  Timer,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Notification } from "../../ipc/bindings/Notification";
+import { formatUsagePct } from "../../lib/format";
 
 /** Geçici bildirim: kapsülü birkaç saniyeliğine kaplar. Süreyi Rust hakemi yönetir. */
 export function NotificationCapsule({ n }: { n: Notification }) {
@@ -37,6 +45,23 @@ export function NotificationCapsule({ n }: { n: Notification }) {
         k.phase === "focus"
           ? t("notification.focusDone")
           : t("notification.breakDone");
+      break;
+    case "ai_limit":
+      icon = (
+        <Sparkles
+          size={16}
+          className={k.level === "red" ? "text-[#f43f5e]" : "text-[#f5a524]"}
+        />
+      );
+      text =
+        k.level === "red"
+          ? t("notification.aiCritical")
+          : t("notification.aiWarning");
+      detail = formatUsagePct(k.usedPct, k.estimated);
+      break;
+    case "ai_reset":
+      icon = <Sparkles size={16} className="text-accent" />;
+      text = t("notification.aiReset");
       break;
   }
   return (

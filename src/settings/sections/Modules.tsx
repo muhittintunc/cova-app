@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Feature } from "../../ipc/bindings/Feature";
 import type { ModuleConfig } from "../../ipc/bindings/ModuleConfig";
 import type { ModuleId } from "../../ipc/bindings/ModuleId";
-import { Card, Row, SectionTitle, Toggle } from "../controls";
+import { Card, Row, SectionTitle, Toggle, UpgradeButton } from "../controls";
 import { useStudio } from "../store";
 
 /** Pro gerektiren modüller (Karar K10). */
@@ -50,6 +50,7 @@ export function ModuleList({ reorder = true }: { reorder?: boolean }) {
         const name = t(`studio.modules.names.${m.id}`);
         return (
           <Row key={m.id} label={name} pro={locked}>
+            {locked && <UpgradeButton testId={`upgrade-module-${m.id}`} />}
             {reorder && (
               <>
                 <button

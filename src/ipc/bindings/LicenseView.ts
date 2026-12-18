@@ -24,4 +24,12 @@ keyError: string | null,
 /**
  * Sürüm derlemesinde Dev Unlock açık: arayüz "Owner/Dev" rozeti gösterir.
  */
-ownerBadge: boolean, };
+ownerBadge: boolean, 
+/**
+ * Aşama 2: denemenin bitişi (Unix saniyesi); deneme hiç başlamadıysa `None`.
+ */
+trialEndsAt: number | null, 
+/**
+ * Denemeden kalan tam gün sayısı (yukarı yuvarlanır); bittiyse 0.
+ */
+trialDaysLeft: number | null, freeShelfLimit: number, freeClipboardLimit: number, };

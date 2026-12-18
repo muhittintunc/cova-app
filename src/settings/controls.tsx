@@ -33,6 +33,28 @@ export function ProBadge() {
   );
 }
 
+/**
+ * Aşama 2: kilitli kartlardaki "Pro'ya Geç" düğmesi. Satın alma henüz yok;
+ * düğme Ayarlar > Lisans'a götürür (deneme, anahtar ve geliştirici kilidi orada).
+ */
+export function UpgradeButton({ testId }: { testId?: string }) {
+  const { t } = useTranslation();
+  const navigate = useStudio((s) => s.navigate);
+  return (
+    <button
+      type="button"
+      data-testid={testId ?? "upgrade-pro"}
+      onClick={(e) => {
+        e.stopPropagation();
+        navigate("license");
+      }}
+      className="bg-accent rounded-full px-2.5 py-1 text-[11px] font-semibold text-black"
+    >
+      {t("license.upgrade")}
+    </button>
+  );
+}
+
 /** Etiket solda, denetim sağda bir satır. */
 export function Row({
   label,

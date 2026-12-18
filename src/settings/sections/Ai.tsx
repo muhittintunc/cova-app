@@ -10,6 +10,7 @@ import {
   BridgeSection,
   ClaudeDirSection,
   LimitsSection,
+  PlanSection,
 } from "../../modules/ai/AiSettings";
 import { Button, ProBadge, SectionTitle, useFeature } from "../controls";
 import { useStudio } from "../store";
@@ -39,7 +40,7 @@ function ProGate({
           navigate("license");
         }}
       >
-        {t("studio.goLicense")}
+        {t("license.upgrade")}
       </Button>
     </div>
   );
@@ -51,6 +52,7 @@ export function AiSection() {
     <section>
       <SectionTitle>{t("studio.nav.ai")}</SectionTitle>
       <div className="studio-card space-y-5 rounded-xl p-4 text-sm">
+        <PlanSection />
         <ClaudeDirSection />
         <LimitsSection />
       </div>

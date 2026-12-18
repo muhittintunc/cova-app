@@ -2,8 +2,31 @@
 import selectorsJson from "../selectors.json";
 import type { ExtMessage } from "./messages";
 import type { Selectors } from "./parse";
+import { ENABLED_KEY, pickSelectors, REMOTE_KEY } from "./remote-selectors";
 
-export const selectors = selectorsJson as Selectors;
+/** Paketle gelen seçiciler. */
+export const bundledSelectors = selectorsJson as Selectors;
+
+let active: Selectors = bundledSelectors;
+
+/** Şu an kullanılan seçiciler (paketteki ya da onaylı uzak güncelleme). */
+export const selectors = (): Selectors => active;
+
+/**
+ * Kullanıcı uzak güncellemeyi açtıysa ve service worker imzası doğrulanmış
+ * daha yeni bir dosya kaydettiyse onu kullanır; aksi hâlde paketteki dosya.
+ */
+export async function loadSelectors(): Promise<void> {
+  try {
+    const r = await chrome.storage.local.get([ENABLED_KEY, REMOTE_KEY]);
+    active =
+      r[ENABLED_KEY] === true
+        ? pickSelectors(bundledSelectors, r[REMOTE_KEY])
+        : bundledSelectors;
+  } catch {
+    active = bundledSelectors;
+  }
+}
 
 export function send(msg: ExtMessage): void {
   chrome.runtime.sendMessage(msg).catch(() => {
@@ -12,7 +35,7 @@ export function send(msg: ExtMessage): void {
 }
 
 export const isUsagePage = (): boolean =>
-  new RegExp(selectors.usagePage.pathPattern).test(location.pathname);
+  new RegExp(active.usagePage.pathPattern).test(location.pathname);
 
 /**
  * Sayfa değişince (SPA gezinmesi dahil) `fn`'i en fazla `ms` aralıkla çağırır.

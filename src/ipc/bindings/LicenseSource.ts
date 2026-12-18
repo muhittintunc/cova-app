@@ -3,4 +3,4 @@
 /**
  * Pro yetkisinin nereden geldiği; arayüz bunu gösterir.
  */
-export type LicenseSource = "free" | "dev_unlock" | "dev_key" | "purchased";
+export type LicenseSource = "free" | "dev_unlock" | "dev_key" | "purchased" | "trial";

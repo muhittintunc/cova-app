@@ -2,7 +2,7 @@
  * Ayarlar > AI (§8.A, §9). Ayrı ayarlar penceresi Faz 5'te geleceği için bu
  * ekran şimdilik genişletilmiş adanın AI sekmesinde açılır.
  *
- * Bölümler: özel `.claude` klasörü, uyarı eşikleri ve 5 saatlik bütçe, Admin
+ * Bölümler: abonelik planı ve masaüstü bildirimi (Aşama 2), özel `.claude` klasörü, uyarı eşikleri ve 5 saatlik bütçe, Admin
  * API anahtarı (yalnızca Credential Manager'da durur, arayüze geri dönmez) ve
  * tarayıcı köprüsü (aç/kapat, eşleştirme kodu, eşleştirmeyi kaldırma).
  */
@@ -12,7 +12,9 @@ import { useTranslation } from "react-i18next";
 import { reportError, run } from "../../app/bridge";
 import { IconButton } from "../../components/ui/IconButton";
 import type { ClaudeDirInfo } from "../../ipc/bindings/ClaudeDirInfo";
+import type { ClaudePlan } from "../../ipc/bindings/ClaudePlan";
 import { commands } from "../../ipc/commands";
+import { formatTokens } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { useDataStore } from "../../stores/data";
 import { SelectorMissNotice } from "./SelectorMissNotice";
@@ -166,6 +168,72 @@ export function ClaudeDirSection() {
   );
 }
 
+/** Hazır planların 5 saatlik tahmini bütçesi (Rust `ai/plan.rs` ile aynı). */
+export const PLAN_TOKENS: Record<Exclude<ClaudePlan, "custom">, number> = {
+  pro: 19_000,
+  max5x: 88_000,
+  max20x: 220_000,
+};
+
+export const PLANS: readonly ClaudePlan[] = ["pro", "max5x", "max20x", "custom"];
+
+/**
+ * Aşama 2: abonelik planı seçici. Hazır plan bütçeyi kendisi verir, böylece
+ * tarayıcı köprüsü olmadan da yerel CLI tokenlarından `~%` hesaplanır.
+ */
+export function PlanSection() {
+  const { t, i18n } = useTranslation();
+  const plan = useDataStore((s) => s.settings?.ai.plan ?? "pro");
+  const notify = useDataStore(
+    (s) => s.settings?.ai.desktopNotifications ?? true,
+  );
+  const label = (p: ClaudePlan) =>
+    p === "custom"
+      ? t("aiSettings.plan.custom")
+      : t("aiSettings.plan.preset", {
+          name: t(`aiSettings.plan.${p}`),
+          tokens: formatTokens(PLAN_TOKENS[p], i18n.language),
+        });
+  return (
+    <Section title={t("aiSettings.plan.title")}>
+      <select
+        className={`${inputClass} w-full`}
+        value={plan}
+        aria-label={t("aiSettings.plan.title")}
+        data-testid="ai-plan"
+        onChange={(e) => {
+          run(
+            commands.updateSettings({
+              ai: { plan: e.target.value as ClaudePlan },
+            }),
+          );
+        }}
+      >
+        {PLANS.map((p) => (
+          <option key={p} value={p}>
+            {label(p)}
+          </option>
+        ))}
+      </select>
+      <p className="text-muted text-[10px]">
+        {plan === "custom"
+          ? t("aiSettings.plan.customHint")
+          : t("aiSettings.plan.hint")}
+      </p>
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span>{t("aiSettings.plan.desktopNotifications")}</span>
+        <Switch
+          checked={notify}
+          label={t("aiSettings.plan.desktopNotifications")}
+          onChange={(desktopNotifications) => {
+            run(commands.updateSettings({ ai: { desktopNotifications } }));
+          }}
+        />
+      </div>
+    </Section>
+  );
+}
+
 /** Boş metin `null` (bütçe yok) demektir; aksi halde pozitif tam sayı. */
 export function parseBudget(text: string): number | null | "invalid" {
   const v = text.replace(/[\s.,_]/g, "");
@@ -178,6 +246,7 @@ export function parseBudget(text: string): number | null | "invalid" {
 export function LimitsSection() {
   const { t } = useTranslation();
   const ai = useDataStore((s) => s.settings?.ai);
+  const custom = ai?.plan === "custom";
   const [budget, setBudget] = useState(
     ai?.sessionTokenBudget != null ? String(ai.sessionTokenBudget) : "",
   );
@@ -199,23 +268,27 @@ export function LimitsSection() {
     }
     setError(null);
     await commands.updateSettings({
-      ai: { sessionTokenBudget: b, warnPct: w, criticalPct: c },
+      ai: custom
+        ? { sessionTokenBudget: b, warnPct: w, criticalPct: c }
+        : { warnPct: w, criticalPct: c },
     });
   };
 
   return (
     <Section title={t("aiSettings.limits.title")}>
       <div className="flex items-center gap-1.5 text-[11px]">
-        <input
-          className={inputClass}
-          inputMode="numeric"
-          value={budget}
-          placeholder={t("aiSettings.limits.budgetPlaceholder")}
-          aria-label={t("aiSettings.limits.budget")}
-          onChange={(e) => {
-            setBudget(e.target.value);
-          }}
-        />
+        {custom && (
+          <input
+            className={inputClass}
+            inputMode="numeric"
+            value={budget}
+            placeholder={t("aiSettings.limits.budgetPlaceholder")}
+            aria-label={t("aiSettings.limits.budget")}
+            onChange={(e) => {
+              setBudget(e.target.value);
+            }}
+          />
+        )}
         <label className="text-muted flex items-center gap-1">
           {t("aiSettings.limits.warn")}
           <input
@@ -462,6 +535,7 @@ export function AiSettings({ onClose }: { onClose: () => void }) {
         <p className="text-sm font-semibold">{t("aiSettings.title")}</p>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+        <PlanSection />
         <ClaudeDirSection />
         <LimitsSection />
         <AdminKeySection />

@@ -13,8 +13,9 @@ use async_trait::async_trait;
 use tokio::sync::broadcast;
 
 use cova_core::ai::claude_dir::ClaudeDirInfo;
+use cova_core::ai::history::UsageHistoryView;
 use cova_core::model::{
-    AiSourceStatus, AiUsage, AudioDevice, BluetoothEvent, BrightnessState, CliSession,
+    AiSourceStatus, AiUsage, AudioDevice, BluetoothEvent, BrightnessState, CliSession, CliStatus,
     MediaCommand, MediaSnapshot, MicState, MockScenario, PowerState, PrivacyState, TelemetrySample,
     VolumeState,
 };
@@ -181,6 +182,8 @@ pub struct AiUpdate {
     pub plan: Option<String>,
     /// Kaynak başına son durum (ayarlar ekranında gösterilir).
     pub sources: Vec<AiSourceStatus>,
+    /// Aşama 2: en son Claude Code oturumunun durumu.
+    pub cli_status: Option<CliStatus>,
 }
 
 /// Ayarlardan sağlayıcıya geçen yapılandırma.
@@ -229,6 +232,10 @@ pub trait AiProvider: Send + Sync {
     fn ingest(&self, _reading: ExternalReading) {}
     /// Kullanılan `.claude` klasörü (ayarlar ekranı için).
     fn claude_dir(&self) -> Option<ClaudeDirInfo> {
+        None
+    }
+    /// Aşama 2: günlüklerden çıkan günlük/haftalık/aylık özet.
+    fn usage_history(&self) -> Option<UsageHistoryView> {
         None
     }
 }

@@ -11,8 +11,24 @@ export type ExtMessage =
   | { kind: "pair"; code: string }
   | { kind: "unpair" }
   | { kind: "openUsage" }
+  /** Açılır pencere: uzak seçici güncellemesinin durumu. */
+  | { kind: "remoteStatus" }
+  /** Açılır pencere: kullanıcı uzak güncellemeyi açtı ya da kapattı. */
+  | { kind: "remoteSet"; enabled: boolean }
   /** Service worker → içerik betiği: Cova yenileme istedi. */
   | { kind: "refresh" };
+
+/** Uzak seçici güncellemesinin açılır pencerede gösterilen durumu. */
+export interface RemoteStatus {
+  /** Derlemede adres ve anahtar verildi mi; yoksa seçenek gösterilmez. */
+  configured: boolean;
+  enabled: boolean;
+  /** Kullanılan seçici dosyasının sürümü. */
+  activeVersion: string;
+  /** Son denetimin sonucu (`updated`, `not_newer`, `bad_signature`…). */
+  lastResult: string | null;
+  checkedAtMs: number | null;
+}
 
 export interface StatusReply {
   status: ClientStatus;
@@ -30,6 +46,8 @@ const KINDS = new Set([
   "pair",
   "unpair",
   "openUsage",
+  "remoteStatus",
+  "remoteSet",
   "refresh",
 ]);
 

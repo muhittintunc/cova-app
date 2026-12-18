@@ -3,8 +3,10 @@
 //! `<claude>/projects/**/*.jsonl` dosyalarını artımlı okur: her dosyada nerede
 //! kaldığını hatırlar, yalnızca tamamlanmış satırları ayrıştırır, kısalan
 //! (yeniden yazılan) dosyayı baştan okur. Son 24 saatin kayıtlarını bellekte
-//! tutar ve etkin 5 saatlik bloğu hesaplar. Dosya sistemine dokunan tek yer
-//! burasıdır; hesaplamaların tamamı `cova_core::ai` içindedir.
+//! tutar ve etkin 5 saatlik bloğu hesaplar. Aşama 2'den beri son 92 günün
+//! saatlik özetini (proje ve model başına) ve en son oturum olayını da tutar.
+//! Dosya sistemine dokunan tek yer burasıdır; hesaplamaların tamamı
+//! `cova_core::ai` içindedir.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -13,8 +15,10 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use cova_core::ai::blocks::active_session;
+use cova_core::ai::history::{HISTORY_LOOKBACK_MS, UsageHistory, UsageHistoryView};
 use cova_core::ai::jsonl::{JsonlParser, ParseStats, UsageEntry};
-use cova_core::model::{CliSession, EpochMs};
+use cova_core::ai::status::{SessionEvent, classify};
+use cova_core::model::{CliSession, CliStatus, EpochMs};
 
 /// Bellekte tutulan geçmiş.
 pub const LOOKBACK_MS: u64 = 24 * 60 * 60 * 1000;
@@ -40,6 +44,8 @@ pub struct CliSnapshot {
     /// İzlenen dosya sayısı.
     pub files: usize,
     pub stats: ParseStats,
+    /// Aşama 2: en son Claude Code oturumunun durumu.
+    pub status: Option<CliStatus>,
 }
 
 /// Artımlı JSONL okuyucu.
@@ -49,6 +55,8 @@ pub struct CliWatcher {
     files: HashMap<PathBuf, FileState>,
     parser: JsonlParser,
     entries: Vec<UsageEntry>,
+    history: UsageHistory,
+    last_event: Option<SessionEvent>,
 }
 
 fn mtime_ms(meta: &std::fs::Metadata) -> Option<EpochMs> {
@@ -95,7 +103,16 @@ impl CliWatcher {
             files: HashMap::new(),
             parser: JsonlParser::new(),
             entries: Vec::new(),
+            history: UsageHistory::new(),
+            last_event: None,
         }
+    }
+
+    /// Aşama 2: son 92 günün özeti (AI Kullanım Paneli).
+    #[must_use]
+    pub fn history_view(&self, now_ms: EpochMs) -> UsageHistoryView {
+        self.history
+            .view(now_ms, u32::try_from(self.files.len()).unwrap_or(u32::MAX))
     }
 
     #[must_use]
@@ -109,8 +126,8 @@ impl CliWatcher {
         self.entries.len()
     }
 
-    /// Bir dosyanın yeni satırlarını okur.
-    fn read_new(&mut self, path: &Path, len: u64) {
+    /// Bir dosyanın yeni satırlarını okur. `recent` 24 saatlik sınırdır.
+    fn read_new(&mut self, path: &Path, len: u64, recent: EpochMs) {
         let state = self.files.entry(path.to_path_buf()).or_default();
         if len < state.offset {
             // Dosya kısalmış: yeniden yazılmış ya da kesilmiş. Baştan okunur;
@@ -142,8 +159,21 @@ impl CliWatcher {
             return;
         }
         let text = String::from_utf8_lossy(&buf[..consumed]);
-        let new = self.parser.feed_text(&text);
-        self.entries.extend(new);
+        for line in text.lines() {
+            let r = self.parser.feed(line);
+            if let Some(e) = r.event
+                && self.last_event.as_ref().is_none_or(|l| e.ts_ms >= l.ts_ms)
+            {
+                self.last_event = Some(e);
+            }
+            if let Some(u) = r.usage {
+                // Geçmiş, eski satırların da sayılması için ham kayıttan ayrı tutulur.
+                self.history.add(&u);
+                if u.ts_ms >= recent {
+                    self.entries.push(u);
+                }
+            }
+        }
         if let Some(s) = self.files.get_mut(path) {
             s.offset = offset + consumed as u64;
         }
@@ -152,6 +182,7 @@ impl CliWatcher {
     /// Bir tarama turu. Bloklama yapar; asenkron koddan `spawn_blocking` ile çağrılır.
     pub fn poll(&mut self, now_ms: EpochMs) -> CliSnapshot {
         let cutoff = now_ms.saturating_sub(LOOKBACK_MS);
+        let history_cutoff = now_ms.saturating_sub(HISTORY_LOOKBACK_MS);
         let mut found = Vec::new();
         walk(&self.root.join("projects"), 0, &mut found);
 
@@ -161,12 +192,12 @@ impl CliWatcher {
             let mtime = mtime_ms(&meta);
             if let Some(m) = mtime {
                 last_write = Some(last_write.map_or(m, |l| l.max(m)));
-                if m < cutoff {
-                    // 24 saatten eski dosyalar son blokları etkileyemez.
+                if m < history_cutoff {
+                    // 92 günden eski dosyalar ne bloğu ne geçmişi etkiler.
                     continue;
                 }
             }
-            self.read_new(&path, meta.len());
+            self.read_new(&path, meta.len(), cutoff);
             if let Some(s) = self.files.get(&path) {
                 live.insert(path, *s);
             }
@@ -174,14 +205,24 @@ impl CliWatcher {
         // Silinen ya da eskiyen dosyalar unutulur.
         self.files = live;
         self.entries.retain(|e| e.ts_ms >= cutoff);
-        self.parser.prune_before(cutoff);
+        // Tekilleştirme anahtarları geçmiş kadar tutulur; yoksa yeniden okunan
+        // eski bir dosya geçmişi iki kez sayardı.
+        self.parser.prune_before(history_cutoff);
+        self.history.prune_before(history_cutoff);
 
         CliSnapshot {
             session: active_session(&self.entries, now_ms),
             last_write_ms: last_write,
             files: self.files.len(),
             stats: self.parser.stats,
+            status: self.status(now_ms),
         }
+    }
+
+    /// En son oturum olayının yorumu; 30 dakikadan eskiyse `None`.
+    #[must_use]
+    pub fn status(&self, now_ms: EpochMs) -> Option<CliStatus> {
+        self.last_event.as_ref().and_then(|e| classify(e, now_ms))
     }
 }
 
@@ -301,5 +342,39 @@ mod tests {
         let mut none = CliWatcher::new(tmp.path().join("yok"));
         let s = none.poll(T0);
         assert_eq!(s, CliSnapshot::default());
+    }
+
+    #[test]
+    fn keeps_history_after_the_day_and_reads_session_status() {
+        use cova_core::model::SessionPhase;
+        let tmp = tempfile::tempdir().unwrap();
+        let file = project(tmp.path()).join("a.jsonl");
+        let iso = |t| cova_core::ai::time::format_rfc3339(t);
+        let tool = format!(
+            r#"{{"type":"assistant","timestamp":"{}","sessionId":"s","cwd":"/home/demo/cova-app","requestId":"r-9","message":{{"id":"m-9","model":"claude-opus-5-5","stop_reason":"tool_use","content":[{{"type":"tool_use","id":"t","name":"Bash","input":{{}}}}],"usage":{{"input_tokens":1000,"output_tokens":500}}}}}}"#,
+            iso(T0 + 60_000)
+        );
+        append(&file, &format!("{}\n{tool}\n", line(T0, "1", 10, 20)));
+        let mut w = CliWatcher::new(tmp.path().to_path_buf());
+        // Araç çağrısından 5 sn sonra: çalışıyor; 1 dk sonra: onay bekliyor.
+        let s = w.poll(T0 + 65_000);
+        assert_eq!(s.status.as_ref().unwrap().phase, SessionPhase::Working);
+        let s = w.poll(T0 + 120_000);
+        let st = s.status.unwrap();
+        assert_eq!(st.phase, SessionPhase::AwaitingApproval);
+        assert_eq!(st.project.as_deref(), Some("cova-app"));
+        // Bir gün sonra ham kayıt düşer, geçmiş kalır; durum da artık yoktur.
+        let s = w.poll(T0 + 30 * H);
+        assert_eq!(w.entry_count(), 0);
+        assert!(s.status.is_none());
+        let view = w.history_view(T0 + 30 * H);
+        let total: u64 = view.buckets.iter().map(|b| b.tokens.input).sum();
+        assert_eq!(total, 1010);
+        assert!(view.buckets.iter().any(|b| b.project == "cova-app"));
+        assert!(
+            view.buckets
+                .iter()
+                .any(|b| b.cost_usd_micros.is_some_and(|c| c > 0))
+        );
     }
 }

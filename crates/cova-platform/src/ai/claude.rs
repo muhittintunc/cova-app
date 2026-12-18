@@ -24,6 +24,7 @@ use crate::mock::now_ms;
 use crate::traits::{
     AiProvider, AiProviderConfig, AiUpdate, ExternalReading, ProcessScanner, SecretStore,
 };
+use cova_core::ai::history::UsageHistoryView;
 
 /// Claude Desktop ve yerel Claude Code süreç adları.
 pub const CLAUDE_PROCESSES: &[&str] = &["claude.exe"];
@@ -132,6 +133,7 @@ impl State {
                 self.admin_status.clone(),
                 self.cli_status.clone(),
             ],
+            cli_status: self.cli.as_ref().and_then(|c| c.status.clone()),
         }
     }
 }
@@ -341,6 +343,11 @@ impl AiProvider for ClaudeProvider {
 
     fn latest(&self) -> AiUpdate {
         self.inner.state.lock().update(now_ms())
+    }
+
+    fn usage_history(&self) -> Option<UsageHistoryView> {
+        let st = self.inner.state.lock();
+        st.watcher.as_ref().map(|w| w.history_view(now_ms()))
     }
 
     fn refresh(&self) {

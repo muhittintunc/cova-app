@@ -18,7 +18,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { run } from "../../app/bridge";
 import { IconButton } from "../../components/ui/IconButton";
-import { ProLock } from "../../components/ui/ProLock";
+import { ProLock, UpgradeLink } from "../../components/ui/ProLock";
 import type { ClipItem } from "../../ipc/bindings/ClipItem";
 import { commands } from "../../ipc/commands";
 import { useDataStore, useHasFeature } from "../../stores/data";
@@ -31,7 +31,7 @@ export function normalizeExeName(raw: string): string | null {
   return name.endsWith(".exe") ? name : `${name}.exe`;
 }
 
-function ClipRow({ item }: { item: ClipItem }) {
+function ClipRow({ item, canPin }: { item: ClipItem; canPin: boolean }) {
   const { t } = useTranslation();
   return (
     <li
@@ -80,7 +80,14 @@ function ClipRow({ item }: { item: ClipItem }) {
       <IconButton
         size="sm"
         active={item.pinned}
-        label={item.pinned ? t("clipboard.unpin") : t("clipboard.pin")}
+        disabled={!item.pinned && !canPin}
+        label={
+          item.pinned
+            ? t("clipboard.unpin")
+            : canPin
+              ? t("clipboard.pin")
+              : t("clipboard.pinLocked")
+        }
         onClick={() => {
           run(commands.clipboardPin(item.id, !item.pinned));
         }}
@@ -227,7 +234,7 @@ function ClipboardPanelBody() {
       ) : (
         <ul className="-mx-2 min-h-0 flex-1 overflow-y-auto">
           {view.items.map((item) => (
-            <ClipRow key={item.id} item={item} />
+            <ClipRow key={item.id} item={item} canPin={view.canPin} />
           ))}
         </ul>
       )}
@@ -236,6 +243,15 @@ function ClipboardPanelBody() {
         {skipped !== null && (
           <span data-testid="clip-skipped" key={skipped.seq}>
             {t(`clipboard.skipped.${skipped.reason}`)}
+          </span>
+        )}
+        {view.limit !== null && (
+          <span
+            data-testid="clip-free-limit"
+            className="flex items-center gap-2"
+          >
+            {t("clipboard.freeLimit", { count: view.limit })}
+            <UpgradeLink testId="clip-upgrade" />
           </span>
         )}
         {hasPinned && !view.pinsPersisted && (

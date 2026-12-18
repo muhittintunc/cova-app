@@ -585,6 +585,10 @@ impl AiProvider for MockPlatform {
         self.with_external(a)
     }
 
+    fn usage_history(&self) -> Option<cova_core::ai::history::UsageHistoryView> {
+        Some(world::demo_history(now_ms()))
+    }
+
     fn refresh(&self) {
         self.publish_ai();
     }

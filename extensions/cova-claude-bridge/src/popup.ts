@@ -1,5 +1,5 @@
 /** Açılır pencere: eşleştirme kodu, bağlantı durumu, kullanım sayfası (§9.5). */
-import type { ExtMessage, StatusReply } from "./messages";
+import type { ExtMessage, RemoteStatus, StatusReply } from "./messages";
 import { normalizeCode } from "./protocol";
 import { fill, popupText } from "./popup-text";
 
@@ -41,6 +41,21 @@ function render(r: StatusReply): void {
       : (T.errors[s.error] ?? fill(T.errors.unknown ?? "", { code: s.error }));
 }
 
+function renderRemote(r: RemoteStatus): void {
+  $("remote").hidden = !r.configured;
+  if (!r.configured) return;
+  ($("remoteToggle") as HTMLInputElement).checked = r.enabled;
+  const parts = [fill(T.remoteInfo, { version: r.activeVersion })];
+  if (r.enabled && r.checkedAtMs !== null && r.lastResult !== null)
+    parts.push(
+      fill(T.remoteChecked, {
+        time: new Date(r.checkedAtMs).toLocaleTimeString(),
+        result: T.remoteResults[r.lastResult] ?? r.lastResult,
+      }),
+    );
+  $("remoteInfo").textContent = parts.join(" · ");
+}
+
 async function refresh(): Promise<void> {
   render(await ask<StatusReply>({ kind: "status" }));
 }
@@ -50,6 +65,11 @@ $("pairHint").textContent = T.pairHint;
 $("openUsage").textContent = T.openUsage;
 $("unpair").textContent = T.unpair;
 $("privacy").textContent = T.privacy;
+$("remoteLabel").textContent = T.remoteLabel;
+$("remoteToggle").addEventListener("change", (e) => {
+  const enabled = (e.target as HTMLInputElement).checked;
+  void ask<RemoteStatus>({ kind: "remoteSet", enabled }).then(renderRemote);
+});
 
 $("pairForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -71,4 +91,5 @@ $("unpair").addEventListener("click", () => {
 });
 
 void refresh();
+void ask<RemoteStatus>({ kind: "remoteStatus" }).then(renderRemote);
 window.setInterval(() => void refresh(), 1000);

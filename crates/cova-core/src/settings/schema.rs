@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::ai::plan::ClaudePlan;
 use crate::focus::{FocusPreset, MAX_MINUTES, MIN_MINUTES};
 use crate::focus_log::clean_label;
 use crate::fullscreen::{BorderlessMode, normalize_exe};
@@ -15,7 +16,7 @@ use crate::model::{HudMode, MockScenario, ModuleId};
 use crate::shortcut::{DEFAULT_SCRATCHPAD_SHORTCUT, normalize_shortcut};
 
 /// Güncel şema sürümü. Değiştirirken `migrate.rs` içine bir göç ekleyin.
-pub const SCHEMA_VERSION: u32 = 8;
+pub const SCHEMA_VERSION: u32 = 9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -151,8 +152,13 @@ pub struct AppearanceSettings {
 pub struct AiSettings {
     pub warn_pct: f32,
     pub critical_pct: f32,
+    /// Şema v9: abonelik planı. Hazır planlar 5 saatlik bütçeyi kendisi verir;
+    /// `session_token_budget` yalnızca `Custom` ile kullanılır.
+    pub plan: ClaudePlan,
     #[ts(type = "number | null")]
     pub session_token_budget: Option<u64>,
+    /// Şema v9: %80/%95 ve yenilenme için Windows masaüstü bildirimi.
+    pub desktop_notifications: bool,
     pub admin_api_enabled: bool,
     /// Ayarlar > AI'da seçilen özel `.claude` dizini (şema v2).
     pub claude_dir_override: Option<String>,
@@ -163,7 +169,9 @@ impl Default for AiSettings {
         Self {
             warn_pct: 80.0,
             critical_pct: 95.0,
+            plan: ClaudePlan::Pro,
             session_token_budget: None,
+            desktop_notifications: true,
             admin_api_enabled: false,
             claude_dir_override: None,
         }
@@ -328,6 +336,11 @@ pub struct LicenseSettings {
     /// açık özellikler (pano, raf). Pro açılınca yalnızca bunlar geri açılır;
     /// kullanıcının kendi kapattıkları kapalı kalır.
     pub auto_locked: Vec<Feature>,
+    /// Şema v9: 7 günlük Pro denemesinin başladığı Unix saniyesi. Aynı değer
+    /// işletim sistemi kasasında da tutulur; ayar dosyası silinince deneme
+    /// yeniden başlamaz.
+    #[ts(type = "number | null")]
+    pub trial_started_at: Option<u64>,
 }
 
 /// Güncelleme denetimi (şema v6, §12.5). Güncelleme kaynağı yapılandırılmamış

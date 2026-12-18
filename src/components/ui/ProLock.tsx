@@ -5,6 +5,24 @@ import { run } from "../../app/bridge";
 import type { Feature } from "../../ipc/bindings/Feature";
 import { commands } from "../../ipc/commands";
 
+/** Ada içindeki küçük "Pro'ya Geç" bağlantısı; Ayarlar > Lisans'ı açar. */
+export function UpgradeLink({ testId }: { testId?: string }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      data-testid={testId ?? "upgrade-link"}
+      onClick={(e) => {
+        e.stopPropagation();
+        run(commands.openSettings("license"));
+      }}
+      className="text-accent shrink-0 font-semibold hover:underline"
+    >
+      {t("license.upgrade")}
+    </button>
+  );
+}
+
 export function ProLock({ feature }: { feature: Feature }) {
   const { t } = useTranslation();
   return (
@@ -24,9 +42,9 @@ export function ProLock({ feature }: { feature: Feature }) {
           e.stopPropagation();
           run(commands.openSettings("license"));
         }}
-        className="bg-faint rounded-full px-3 py-1 text-[11px] font-medium"
+        className="bg-accent rounded-full px-3 py-1 text-[11px] font-semibold text-black"
       >
-        {t("studio.goLicense")}
+        {t("license.upgrade")}
       </button>
     </div>
   );

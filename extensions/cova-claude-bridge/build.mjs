@@ -9,6 +9,15 @@ const root = dirname(fileURLToPath(import.meta.url));
 const out = resolve(root, "dist");
 const entries = ["background", "content-usage", "content-chat", "popup"];
 
+// İsteğe bağlı imzalı uzak seçici güncellemesi (varsayılan: yok).
+// İkisi de verilmezse açılır pencerede seçenek görünmez.
+const define = {
+  __COVA_SELECTORS_URL__: JSON.stringify(process.env.COVA_SELECTORS_URL ?? ""),
+  __COVA_SELECTORS_PUBKEY__: JSON.stringify(
+    process.env.COVA_SELECTORS_PUBKEY ?? "",
+  ),
+};
+
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 
@@ -17,6 +26,7 @@ for (const name of entries) {
     configFile: false,
     logLevel: "warn",
     root,
+    define,
     build: {
       outDir: out,
       emptyOutDir: false,

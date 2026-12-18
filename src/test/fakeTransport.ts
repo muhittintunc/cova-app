@@ -83,7 +83,7 @@ export const freeLicense: LicenseView = {
   entitlements: {
     tier: "free",
     source: "free",
-    features: [],
+    features: ["drop_shelf", "clipboard_history"],
     holder: null,
     validUntil: null,
   },
@@ -92,6 +92,10 @@ export const freeLicense: LicenseView = {
   keyHint: null,
   keyError: null,
   ownerBadge: false,
+  trialEndsAt: null,
+  trialDaysLeft: null,
+  freeShelfLimit: 3,
+  freeClipboardLimit: 5,
 };
 
 export const proLicense: LicenseView = {
@@ -106,6 +110,8 @@ export const proLicense: LicenseView = {
       "clipboard_history",
       "extra_themes",
       "multi_monitor_pick",
+      "unlimited_shelf",
+      "unlimited_clipboard",
     ],
     holder: null,
     validUntil: null,
@@ -142,7 +148,13 @@ export class FakeTransport implements Transport {
       app_info: appInfo,
       bridge_status: bridgeFixture,
       shelf_list: [],
-      clipboard_list: { items: [], pinsPersisted: false, enabled: true },
+      clipboard_list: {
+        items: [],
+        pinsPersisted: false,
+        enabled: true,
+        limit: null,
+        canPin: true,
+      },
       focus_state: {
         phase: "idle",
         paused: false,

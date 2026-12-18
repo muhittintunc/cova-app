@@ -3,7 +3,7 @@
  * penceresiyle açılır; anahtar yalnızca Rust'a gider ve kasada saklanır, arayüz
  * yalnızca son 4 karakterini görür.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { locale } from "../../i18n";
 import type { Feature } from "../../ipc/bindings/Feature";
@@ -18,6 +18,8 @@ const ALL_FEATURES: readonly Feature[] = [
   "clipboard_history",
   "extra_themes",
   "multi_monitor_pick",
+  "unlimited_shelf",
+  "unlimited_clipboard",
 ];
 
 /** Onay penceresi; testlerde değiştirilebilir. */
@@ -42,6 +44,7 @@ export function LicenseSection() {
   const attempt = useStudio((s) => s.attempt);
   const set = useStudio((s) => s.set);
   const [key, setKey] = useState("");
+  const keyInput = useRef<HTMLInputElement>(null);
   if (!lic) return null;
   const e = lic.entitlements;
 
@@ -84,6 +87,36 @@ export function LicenseSection() {
               ),
             })}
           </p>
+        )}
+        {lic.trialDaysLeft !== null && (
+          <p
+            data-testid="trial-status"
+            className={`mt-2 text-sm ${
+              lic.trialDaysLeft > 0 ? "text-[var(--accent)]" : "text-white/55"
+            }`}
+          >
+            {lic.trialDaysLeft > 0
+              ? t("license.trialLeft", { count: lic.trialDaysLeft })
+              : t("license.trialEnded")}
+          </p>
+        )}
+        {e.tier === "free" && (
+          <div className="mt-3 flex items-center gap-3">
+            <button
+              type="button"
+              data-testid="upgrade-license"
+              onClick={() => keyInput.current?.focus()}
+              className="bg-accent rounded-full px-3 py-1 text-xs font-semibold text-black"
+            >
+              {t("license.upgrade")}
+            </button>
+            <span className="text-xs text-white/55">
+              {t("license.freeLimits", {
+                shelf: lic.freeShelfLimit,
+                clipboard: lic.freeClipboardLimit,
+              })}
+            </span>
+          </div>
         )}
         <ul className="mt-3 grid grid-cols-2 gap-1 text-sm">
           {ALL_FEATURES.map((f) => {
@@ -145,6 +178,7 @@ export function LicenseSection() {
               }}
             >
               <input
+                ref={keyInput}
                 id="license-key"
                 type="password"
                 autoComplete="off"

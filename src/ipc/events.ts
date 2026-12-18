@@ -1,5 +1,6 @@
 /** Rust'tan gelen olaylar. Adlar `cova-platform/src/runtime.rs` ile aynıdır. */
 import type { AiAlert } from "./bindings/AiAlert";
+import type { AiNotice } from "./bindings/AiNotice";
 import type { AiState } from "./bindings/AiState";
 import type { AudioDevice } from "./bindings/AudioDevice";
 import type { BridgeStatus } from "./bindings/BridgeStatus";
@@ -36,6 +37,8 @@ export interface EventMap {
   "media://snapshot": MediaSnapshot | null;
   "ai://state": AiState;
   "ai://alert": AiAlert;
+  /** Aşama 2: eşik ve yenilenme bildirimi (masaüstüne de gidebilir). */
+  "ai://notice": AiNotice;
   "bridge://status": BridgeStatus;
   "system://telemetry": TelemetrySample;
   "system://volume": VolumeState;

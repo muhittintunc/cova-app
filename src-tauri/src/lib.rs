@@ -2,6 +2,7 @@
 //! `cova-platform` içindedir; bu crate yalnızca bunları pencereye, tepsiye ve
 //! arayüze bağlar (ARCHITECTURE.md §4).
 
+mod ai_stats_window;
 mod autostart;
 mod bridge;
 mod commands;
@@ -130,6 +131,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let services = PlatformServices::build(mode, settings.developer.mock_scenario, seed);
     // Yetki, ayarlar çalışma zamanına verilmeden önce uygulanır (§12.4).
     let mut settings = settings;
+    // Aşama 2: ilk açılışta 7 günlük Pro denemesi başlar.
+    let trial_changed = license::ensure_trial(&services, &mut settings);
     let (entitlements, key_err) = license::compute(&services, &settings);
     if let Some(e) = key_err {
         tracing::warn!("kasadaki lisans anahtarı geçersiz: {e}");
@@ -138,7 +141,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Free'de kendiliğinden kapatılan pano/raf hatırlanır; Pro'da geri açılır.
     cova_core::license::remember_auto_locked(&mut settings, &locked);
     let restored = cova_core::license::restore_auto_locked(&mut settings, &entitlements);
-    if !locked.is_empty() || restored {
+    if !locked.is_empty() || restored || trial_changed {
         tracing::info!(?locked, restored, "ayarlar yetkiye uyduruldu");
         if let Err(e) = store.save(&settings) {
             tracing::warn!("ayarlar kaydedilemedi: {e}");
@@ -186,6 +189,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let productivity = Arc::new(productivity::Productivity::new(
         &handle, &services, &settings,
     ));
+    productivity.apply_limits(&entitlements);
 
     app.manage(AppState {
         services: services.clone(),
@@ -201,6 +205,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         productivity,
         license: Mutex::new(entitlements),
     });
+    license::spawn_trial_watch(&handle);
 
     #[cfg(target_os = "windows")]
     if let Some(win) = window::island(&handle) {
@@ -282,6 +287,9 @@ pub fn run() {
             commands::ai::ai_admin_key_stored,
             commands::ai::ai_set_admin_key,
             commands::ai::ai_clear_admin_key,
+            commands::ai::ai_usage_history,
+            commands::ai::ai_open_stats_window,
+            commands::ai::ai_open_usage_page,
             commands::bridge::bridge_status,
             commands::bridge::bridge_set_enabled,
             commands::bridge::bridge_start_pairing,

@@ -9,9 +9,10 @@ use std::f32::consts::TAU;
 
 use cova_core::ai::CLAUDE_PROVIDER;
 use cova_core::model::{
-    AiSourceStatus, AiUsage, AudioDevice, BluetoothEvent, CliSession, Confidence, DataSource,
-    MediaCaps, MediaCommand, MediaSnapshot, MicState, MockScenario, Palette, PlaybackStatus,
-    PowerState, PrivacyState, TelemetrySample, TokenCounts, UsageWindowKind, VolumeState,
+    AiSourceStatus, AiUsage, AudioDevice, BluetoothEvent, CliSession, CliStatus, Confidence,
+    DataSource, MediaCaps, MediaCommand, MediaSnapshot, MicState, MockScenario, Palette,
+    PlaybackStatus, PowerState, PrivacyState, SessionPhase, TelemetrySample, TokenCounts,
+    UsageWindowKind, VolumeState,
 };
 
 use super::catalog::{TRACKS, Track};
@@ -457,6 +458,15 @@ impl World {
                 last_ok_ms: Some(now),
                 error: None,
             }],
+            cli_status: Some(CliStatus {
+                phase: if self.ai_active {
+                    SessionPhase::Working
+                } else {
+                    SessionPhase::Done
+                },
+                project: Some("cova-app".into()),
+                since_ms: now,
+            }),
         }
     }
 
@@ -584,6 +594,46 @@ impl World {
 
         out
     }
+}
+
+/// Aşama 2: AI Kullanım Paneli için 45 günlük demo geçmişi (sabit tohumlu).
+#[must_use]
+pub fn demo_history(now: u64) -> cova_core::ai::history::UsageHistoryView {
+    use cova_core::ai::history::UsageHistory;
+    use cova_core::ai::jsonl::UsageEntry;
+    let mut h = UsageHistory::new();
+    let projects = ["cova-app", "ogrenciye-mobil", "notlar"];
+    let models = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
+    let hour = 60 * MIN;
+    let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
+    for d in 0..45u64 {
+        for slot in 0..6u64 {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            // Hafta sonları daha sakin.
+            if (d % 7 >= 5) && !seed.is_multiple_of(3) {
+                continue;
+            }
+            let ts = now.saturating_sub(d * 24 * hour + slot * 2 * hour + seed % hour);
+            let scale = 1 + seed % 9;
+            let i = usize::try_from(seed % 3).unwrap_or(0);
+            let j = usize::try_from((seed >> 8) % 3).unwrap_or(0);
+            h.add(&UsageEntry {
+                ts_ms: ts,
+                session_id: None,
+                model: Some(models[j].into()),
+                project: Some(projects[i].into()),
+                tokens: TokenCounts {
+                    input: 4_000 * scale,
+                    output: 1_500 * scale,
+                    cache_creation: 9_000 * scale,
+                    cache_read: 60_000 * scale,
+                },
+            });
+        }
+    }
+    h.view(now, 12)
 }
 
 #[cfg(test)]

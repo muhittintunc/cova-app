@@ -2,9 +2,25 @@
  * Service worker (§9.5): Cova ile WebSocket bağlantısını tutar, içerik
  * betiklerinden gelen okumaları iletir. Veri yalnızca 127.0.0.1'e gider.
  */
+import selectorsJson from "../selectors.json";
 import { BridgeClient, type ClientStatus, type SocketLike } from "./client";
-import { type ExtMessage, type StatusReply, isExtMessage } from "./messages";
+import {
+  type ExtMessage,
+  type RemoteStatus,
+  type StatusReply,
+  isExtMessage,
+} from "./messages";
+import type { Selectors } from "./parse";
 import { normalizeCode, type MissPayload, type UsagePayload } from "./protocol";
+import {
+  CHECKED_KEY,
+  ENABLED_KEY,
+  fetchEnvelope,
+  pickSelectors,
+  REMOTE_KEY,
+  remoteConfig,
+  verifyEnvelope,
+} from "./remote-selectors";
 
 const TOKEN_KEY = "covaToken";
 const USAGE_URL = "https://claude.ai/settings/usage";
@@ -69,6 +85,78 @@ const client = new BridgeClient({
     void requestRefresh();
   },
 });
+
+// --- İsteğe bağlı imzalı uzak seçici güncellemesi (varsayılan kapalı) ---
+
+const bundled = selectorsJson as Selectors;
+const remote = remoteConfig(__COVA_SELECTORS_URL__, __COVA_SELECTORS_PUBKEY__);
+const RESULT_KEY = "remoteSelectorsResult";
+const SELECTORS_ALARM = "cova-selectors";
+
+async function remoteStatus(): Promise<RemoteStatus> {
+  const r = await chrome.storage.local.get([
+    ENABLED_KEY,
+    REMOTE_KEY,
+    RESULT_KEY,
+    CHECKED_KEY,
+  ]);
+  const enabled = remote !== null && r[ENABLED_KEY] === true;
+  const active = enabled ? pickSelectors(bundled, r[REMOTE_KEY]) : bundled;
+  const result = r[RESULT_KEY];
+  const checked = r[CHECKED_KEY];
+  return {
+    configured: remote !== null,
+    enabled,
+    activeVersion: active.version,
+    lastResult: typeof result === "string" ? result : null,
+    checkedAtMs: typeof checked === "number" ? checked : null,
+  };
+}
+
+/** Kullanıcı açtıysa uzak dosyayı indirir, imzasını doğrular ve kaydeder. */
+async function checkRemoteSelectors(): Promise<void> {
+  if (remote === null) return;
+  const r = await chrome.storage.local.get([ENABLED_KEY, REMOTE_KEY]);
+  if (r[ENABLED_KEY] !== true) return;
+  const current = pickSelectors(bundled, r[REMOTE_KEY]);
+  const envelope = await fetchEnvelope(remote.url, fetch);
+  let result: string;
+  if (envelope === null) result = "unreachable";
+  else {
+    const v = await verifyEnvelope(
+      envelope,
+      remote.publicKey,
+      current.version,
+      crypto.subtle,
+    );
+    if (v.ok) {
+      await chrome.storage.local.set({ [REMOTE_KEY]: v.selectors });
+      result = "updated";
+      void requestRefresh();
+    } else result = v.reason;
+  }
+  await chrome.storage.local.set({
+    [RESULT_KEY]: result,
+    [CHECKED_KEY]: Date.now(),
+  });
+}
+
+async function setRemoteEnabled(enabled: boolean): Promise<void> {
+  if (remote === null) return;
+  if (enabled) {
+    await chrome.storage.local.set({ [ENABLED_KEY]: true });
+    await checkRemoteSelectors();
+  } else {
+    // Kapatınca kayıtlı dosya da silinir; paketteki seçicilere dönülür.
+    await chrome.storage.local.remove([
+      ENABLED_KEY,
+      REMOTE_KEY,
+      RESULT_KEY,
+      CHECKED_KEY,
+    ]);
+    void requestRefresh();
+  }
+}
 
 async function requestRefresh(): Promise<void> {
   const open = await chrome.tabs.query({ url: "https://claude.ai/*" });
@@ -139,6 +227,14 @@ function handle(
     case "openUsage":
       void chrome.tabs.create({ url: USAGE_URL });
       return false;
+    case "remoteStatus":
+      void remoteStatus().then(reply);
+      return true;
+    case "remoteSet":
+      void setRemoteEnabled(msg.enabled)
+        .then(remoteStatus)
+        .then(reply);
+      return true;
     case "refresh":
       return false;
   }
@@ -155,8 +251,12 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 // MV3 service worker boşta kapanabilir; alarm onu uyandırıp bağlantıyı tazeler.
 void chrome.alarms.create("cova-keepalive", { periodInMinutes: 0.5 });
+// Uzak seçiciler günde bir kez denetlenir; yalnızca kullanıcı açtıysa ağa çıkar.
+if (remote !== null)
+  void chrome.alarms.create(SELECTORS_ALARM, { periodInMinutes: 24 * 60 });
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === "cova-keepalive") client.ensureConnected();
+  if (a.name === SELECTORS_ALARM) void checkRemoteSelectors();
 });
 
 void client.start();

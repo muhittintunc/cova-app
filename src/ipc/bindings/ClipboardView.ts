@@ -13,4 +13,12 @@ items: Array<ClipItem>,
  * Sabitlenenler diske şifreli yazılabiliyor mu (Windows DPAPI). Değilse
  * uygulama kapanınca kaybolur.
  */
-pinsPersisted: boolean, enabled: boolean, };
+pinsPersisted: boolean, enabled: boolean, 
+/**
+ * Aşama 2: Free'de toplam öğe sınırı (sabitliler dahil); Pro'da `None`.
+ */
+limit: number | null, 
+/**
+ * Yeni bir öğe sabitlenebilir mi.
+ */
+canPin: boolean, };

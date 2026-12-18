@@ -3,7 +3,7 @@
  * tahmini mi olduğunu gösterir: tahmini yüzdeler `~` ile başlar, 15 dakikadan
  * eski okumalar soluk görünür. Dişli simgesi aynı sekmede AI ayarlarını açar.
  */
-import { RefreshCw, Settings2, Sparkles } from "lucide-react";
+import { BarChart3, ExternalLink, RefreshCw, Settings2, Sparkles } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,6 +11,7 @@ import { run } from "../../app/bridge";
 import { IconButton } from "../../components/ui/IconButton";
 import { Meter } from "../../components/ui/Meter";
 import { Ring } from "../../components/ui/Ring";
+import type { AiState } from "../../ipc/bindings/AiState";
 import type { AiUsage } from "../../ipc/bindings/AiUsage";
 import type { AlertLevel } from "../../ipc/bindings/AlertLevel";
 import type { CliSession } from "../../ipc/bindings/CliSession";
@@ -26,6 +27,47 @@ import { useNow } from "../../lib/hooks";
 import { useDataStore } from "../../stores/data";
 import { AiSettings } from "./AiSettings";
 import { SelectorMissNotice } from "./SelectorMissNotice";
+
+/** Köprü okuması bu kadar eskiyse bayat sayılır (birleştiriciyle aynı eşik). */
+export const STALE_MS = 15 * 60_000;
+
+/**
+ * Tarayıcı köprüsünün son okuması 15 dakikadan eskiyse kaç dakika önce olduğu;
+ * köprü hiç okumadıysa veya veri tazeyse `null`.
+ */
+export function staleBridgeMinutes(ai: AiState, now: number): number | null {
+  const fromUsages = ai.usages
+    .filter((u) => u.source === "browser_bridge")
+    .map((u) => u.observedAtMs);
+  const fromSource = ai.sources
+    .filter((s) => s.source === "browser_bridge" && s.enabled)
+    .map((s) => s.lastOkMs)
+    .filter((v): v is number => v !== null);
+  const all = [...fromUsages, ...fromSource];
+  if (all.length === 0) return null;
+  const last = Math.max(...all);
+  const age = now - last;
+  return age > STALE_MS ? Math.floor(age / 60_000) : null;
+}
+
+/** Bayat köprü verisi: kullanım sayfasını varsayılan tarayıcıda açar. */
+export function StaleBridgeButton({ minutes }: { minutes: number }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      data-testid="ai-stale-bridge"
+      onClick={(e) => {
+        e.stopPropagation();
+        run(commands.aiOpenUsagePage());
+      }}
+      className="bg-faint inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] text-[#f5a524]"
+    >
+      {t("ai.staleBridge", { minutes })}
+      <ExternalLink size={10} aria-hidden />
+    </button>
+  );
+}
 
 export const ALERT_COLOR: Record<AlertLevel, string> = {
   none: "var(--accent)",
@@ -145,6 +187,18 @@ export function AiPanel() {
     );
   }
 
+  const statsButton = (
+    <IconButton
+      size="sm"
+      label={t("ai.openStats")}
+      onClick={() => {
+        run(commands.aiOpenStatsWindow());
+      }}
+    >
+      <BarChart3 size={13} />
+    </IconButton>
+  );
+
   const settingsButton = (
     <IconButton
       size="sm"
@@ -171,11 +225,15 @@ export function AiPanel() {
         <p className="text-muted text-sm">{t("ai.noData")}</p>
         <p className="text-muted max-w-xs text-[11px]">{t("ai.noDataHint")}</p>
         <SelectorMissNotice />
-        {settingsButton}
+        <div className="flex items-center">
+          {statsButton}
+          {settingsButton}
+        </div>
       </div>
     );
   }
 
+  const staleMinutes = staleBridgeMinutes(ai, now);
   const pct = session?.usedPct ?? null;
   const estimated = session?.confidence === "estimated";
   const resetsAt = session?.resetsAtMs ?? ai.cli?.resetsAtMs ?? null;
@@ -243,13 +301,20 @@ export function AiPanel() {
             >
               <RefreshCw size={13} />
             </IconButton>
+            {statsButton}
             {settingsButton}
           </div>
         </div>
-        <p className="text-muted text-xs">
-          {ai.active ? t("ai.active") : t("ai.idle")}
+        <p className="text-muted text-xs" data-testid="ai-phase">
+          {ai.cliStatus
+            ? t(`ai.phase.${ai.cliStatus.phase}`)
+            : ai.active
+              ? t("ai.active")
+              : t("ai.idle")}
+          {ai.cliStatus?.project ? ` · ${ai.cliStatus.project}` : ""}
           {pct === null ? ` · ${t("ai.noPctHint")}` : ""}
         </p>
+        {staleMinutes !== null && <StaleBridgeButton minutes={staleMinutes} />}
         {ai.alert !== "none" && (
           <p
             className="text-xs font-medium"

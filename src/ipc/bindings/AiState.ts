@@ -2,7 +2,9 @@
 import type { AiSourceStatus } from "./AiSourceStatus";
 import type { AiUsage } from "./AiUsage";
 import type { AlertLevel } from "./AlertLevel";
+import type { Budget } from "./Budget";
 import type { CliSession } from "./CliSession";
+import type { CliStatus } from "./CliStatus";
 
 export type AiState = { 
 /**
@@ -16,4 +18,12 @@ cli: CliSession | null,
 /**
  * Köprünün okuduğu plan adı (ör. "Max").
  */
-plan: string | null, sources: Array<AiSourceStatus>, };
+plan: string | null, sources: Array<AiSourceStatus>, 
+/**
+ * Ayarlar > AI'daki plandan gelen 5 saatlik bütçe (Aşama 2); `None` = bütçe yok.
+ */
+budget: Budget | null, 
+/**
+ * Claude Code oturumunun durumu (yalnızca son 30 dakikada yazılmış oturum).
+ */
+cliStatus: CliStatus | null, };

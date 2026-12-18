@@ -10,9 +10,12 @@ use crate::CoreError;
 
 type Migration = fn(&mut Map<String, Value>);
 
+/// Göç sırasında başlangıç sürümünü taşıyan geçici alan; dosyaya yazılmaz.
+const FROM_KEY: &str = "__migratedFrom";
+
 /// `MIGRATIONS[i]`, sürüm `i + 1`'den `i + 2`'ye geçirir.
 const MIGRATIONS: &[Migration] = &[
-    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8,
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
 ];
 
 /// v1 → v2 (15 Aralık 2026 onayı):
@@ -124,7 +127,13 @@ fn v7_to_v8(root: &mut Map<String, Value>) {
             || l.get("keyHint").is_some_and(|h| !h.is_null())
     });
     let mut auto_locked: Vec<Value> = Vec::new();
-    if !had_pro {
+    // Lisans kilidi v6'da (Faz 5) geldi; daha eski bir dosyada kapalı olan pano
+    // ya da raf kullanıcının kendi seçimidir.
+    let before_license = root
+        .get(FROM_KEY)
+        .and_then(Value::as_u64)
+        .is_some_and(|v| v < 6);
+    if !had_pro && !before_license {
         let clipboard_off = root
             .get("clipboard")
             .and_then(|c| c.get("enabled"))
@@ -152,6 +161,66 @@ fn v7_to_v8(root: &mut Map<String, Value>) {
         .or_insert_with(|| Value::Object(Map::new()));
     if let Value::Object(l) = license {
         l.entry("autoLocked").or_insert(Value::Array(auto_locked));
+    }
+}
+
+/// v8 → v9 (Aşama 2):
+/// - `ai.plan`: elle bütçe girilmişse `custom` (değer korunur), yoksa `pro`,
+/// - `ai.desktopNotifications`: açık,
+/// - `license.trialStartedAt`: boş (deneme ilk açılışta başlar),
+/// - Free artık raf ve panoyu sınırlı kullanabildiği için `autoLocked` içindeki
+///   raf ve pano yeniden açılır.
+fn v8_to_v9(root: &mut Map<String, Value>) {
+    let ai = root
+        .entry("ai")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(ai) = ai {
+        let has_budget = ai
+            .get("sessionTokenBudget")
+            .and_then(Value::as_u64)
+            .is_some_and(|b| b > 0);
+        ai.entry("plan")
+            .or_insert(json!(if has_budget { "custom" } else { "pro" }));
+        ai.entry("desktopNotifications").or_insert(json!(true));
+    }
+    let mut restore: Vec<String> = Vec::new();
+    let license = root
+        .entry("license")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(l) = license {
+        l.entry("trialStartedAt").or_insert(Value::Null);
+        if let Some(Value::Array(locked)) = l.get_mut("autoLocked") {
+            locked.retain(|f| {
+                let s = f.as_str().unwrap_or_default();
+                if s == "drop_shelf" || s == "clipboard_history" {
+                    restore.push(s.to_owned());
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+    }
+    for f in &restore {
+        let module = if f == "drop_shelf" {
+            "shelf"
+        } else {
+            "clipboard"
+        };
+        if let Some(Value::Array(ms)) = root.get_mut("modules") {
+            for m in ms {
+                if m.get("id").and_then(Value::as_str) == Some(module)
+                    && let Value::Object(m) = m
+                {
+                    m.insert("enabled".into(), json!(true));
+                }
+            }
+        }
+        if f == "clipboard_history"
+            && let Some(Value::Object(c)) = root.get_mut("clipboard")
+        {
+            c.insert("enabled".into(), json!(true));
+        }
     }
 }
 
@@ -199,6 +268,7 @@ pub fn migrate(mut value: Value) -> Result<(Value, bool), CoreError> {
         });
     }
     let mut migrated = false;
+    root.insert(FROM_KEY.into(), json!(found));
     for v in found..SCHEMA_VERSION {
         let idx = usize::try_from(v - 1).unwrap_or(usize::MAX);
         if let Some(step) = MIGRATIONS.get(idx) {
@@ -206,6 +276,7 @@ pub fn migrate(mut value: Value) -> Result<(Value, bool), CoreError> {
             migrated = true;
         }
     }
+    root.remove(FROM_KEY);
     root.insert("schemaVersion".into(), json!(SCHEMA_VERSION));
     Ok((value, migrated))
 }
@@ -349,10 +420,10 @@ mod tests {
         .unwrap();
         assert!(migrated);
         assert_eq!(v8["general"]["dockEdge"], "bottom");
-        assert_eq!(
-            v8["license"]["autoLocked"],
-            json!(["drop_shelf", "clipboard_history"])
-        );
+        // v8 bunları "autoLocked" olarak işaretler; v9 Free'ye sınırlı raf ve pano
+        // verdiği için yeniden açar.
+        assert_eq!(v8["license"]["autoLocked"], json!([]));
+        assert_eq!(v8["clipboard"]["enabled"], true);
         let s: Settings = serde_json::from_value(v8).unwrap();
         assert_eq!(s.focus.task_label, "");
         assert!(!s.focus.quiet_during_focus);
@@ -375,6 +446,53 @@ mod tests {
         );
         assert_eq!(v8["focus"]["preset"], "long");
         assert_eq!(v8["focus"]["quietDuringFocus"], false);
+    }
+
+    #[test]
+    fn v8_budget_becomes_custom_plan_and_free_locks_are_lifted() {
+        let (v9, migrated) = migrate(json!({
+            "schemaVersion": 8,
+            "ai": { "sessionTokenBudget": 120000, "warnPct": 70.0 },
+            "clipboard": { "enabled": false },
+            "modules": [
+                { "id": "shelf", "enabled": false, "priority": 3 },
+                { "id": "clipboard", "enabled": false, "priority": 5 },
+                { "id": "media", "enabled": false, "priority": 1 }
+            ],
+            "license": { "autoLocked": ["drop_shelf", "clipboard_history"] }
+        }))
+        .unwrap();
+        assert!(migrated);
+        assert_eq!(v9["ai"]["plan"], "custom");
+        assert_eq!(v9["ai"]["sessionTokenBudget"], 120_000);
+        assert_eq!(v9["ai"]["desktopNotifications"], true);
+        assert_eq!(v9["license"]["autoLocked"], json!([]));
+        assert_eq!(v9["license"]["trialStartedAt"], Value::Null);
+        assert_eq!(v9["clipboard"]["enabled"], true);
+        let s: Settings = serde_json::from_value(v9).unwrap();
+        assert_eq!(s.ai.plan, crate::ai::plan::ClaudePlan::Custom);
+        assert!((s.ai.warn_pct - 70.0).abs() < f32::EPSILON);
+        let enabled = |id| s.modules.iter().find(|m| m.id == id).unwrap().enabled;
+        assert!(enabled(crate::model::ModuleId::Shelf));
+        assert!(enabled(crate::model::ModuleId::Clipboard));
+        assert!(
+            !enabled(crate::model::ModuleId::Media),
+            "kullanıcının seçimi"
+        );
+    }
+
+    #[test]
+    fn v8_without_budget_gets_pro_plan() {
+        let (v9, _) = migrate(json!({
+            "schemaVersion": 8,
+            "ai": { "sessionTokenBudget": null },
+            "license": { "autoLocked": [] }
+        }))
+        .unwrap();
+        assert_eq!(v9["ai"]["plan"], "pro");
+        let s: Settings = serde_json::from_value(v9).unwrap();
+        assert_eq!(s.ai.plan, crate::ai::plan::ClaudePlan::Pro);
+        assert_eq!(s.license.trial_started_at, None);
     }
 
     #[test]

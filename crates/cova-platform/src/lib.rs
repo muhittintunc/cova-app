@@ -33,6 +33,20 @@ pub use mock::MockPlatform;
 pub use traits::*;
 pub use types::*;
 
+/// Yerel masaüstü bildirimi gösterir (Windows toast). Diğer platformlarda
+/// `Unsupported` döner; çağıran yalnızca günlüğe yazar.
+pub fn desktop_notify(title: &str, body: &str) -> Result<(), PlatformError> {
+    #[cfg(target_os = "windows")]
+    {
+        windows::show_toast(title, body)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (title, body);
+        Err(PlatformError::Unsupported("masaüstü bildirimi"))
+    }
+}
+
 /// Platform seçimi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlatformMode {

@@ -17,6 +17,18 @@ const tr = {
   selectorMiss:
     "Kullanım sayfası okunamadı: seçiciler (v{version}) eşleşmedi. Cova'ya bildirildi.",
   privacy: "Veriler yalnızca bu bilgisayardaki Cova'ya (127.0.0.1) gider.",
+  remoteLabel: "Seçici güncellemelerini otomatik al (imzalı)",
+  remoteInfo: "Seçiciler v{version}",
+  remoteChecked: "son denetim {time}: {result}",
+  remoteResults: {
+    updated: "güncellendi",
+    not_newer: "güncel",
+    unreachable: "sunucuya ulaşılamadı",
+    bad_signature: "imza geçersiz, yok sayıldı",
+    bad_envelope: "dosya bozuk, yok sayıldı",
+    bad_selectors: "dosya bozuk, yok sayıldı",
+    unsupported_crypto: "tarayıcı imzayı doğrulayamıyor",
+  } as Record<string, string>,
   errors: {
     pair_wrong: "Kod yanlış. Cova'daki kodu kontrol edin.",
     pair_expired: "Kodun süresi doldu. Cova'da yeni kod alın.",
@@ -46,6 +58,18 @@ const en: typeof tr = {
   selectorMiss:
     "Couldn't read the usage page: selectors (v{version}) didn't match. Cova was told.",
   privacy: "Data only goes to Cova on this computer (127.0.0.1).",
+  remoteLabel: "Get selector updates automatically (signed)",
+  remoteInfo: "Selectors v{version}",
+  remoteChecked: "last check {time}: {result}",
+  remoteResults: {
+    updated: "updated",
+    not_newer: "up to date",
+    unreachable: "server unreachable",
+    bad_signature: "invalid signature, ignored",
+    bad_envelope: "broken file, ignored",
+    bad_selectors: "broken file, ignored",
+    unsupported_crypto: "browser can't verify the signature",
+  },
   errors: {
     pair_wrong: "Wrong code. Check the code in Cova.",
     pair_expired: "The code expired. Get a new one in Cova.",

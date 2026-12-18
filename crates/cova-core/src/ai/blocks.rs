@@ -114,6 +114,7 @@ mod tests {
             ts_ms: ts,
             session_id: None,
             model: Some("m".into()),
+            project: None,
             tokens: TokenCounts {
                 input,
                 output: 1,

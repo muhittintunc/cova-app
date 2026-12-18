@@ -16,6 +16,7 @@ import type { PairingInfo } from "./bindings/PairingInfo";
 import type { Settings } from "./bindings/Settings";
 import type { ShelfItem } from "./bindings/ShelfItem";
 import type { UpdateStatus } from "./bindings/UpdateStatus";
+import type { UsageHistoryView } from "./bindings/UsageHistoryView";
 import { transport } from "./transport";
 
 /** Ayar yaması: her alan isteğe bağlı (RFC 7396 birleştirme yaması). */
@@ -91,6 +92,10 @@ export const commands = {
   adminKeyStored: () => call<boolean>("ai_admin_key_stored"),
   setAdminKey: (key: string) => call<null>("ai_set_admin_key", { key }),
   clearAdminKey: () => call<null>("ai_clear_admin_key"),
+  // Aşama 2: AI Kullanım Paneli ve bayat köprü düğmesi
+  aiUsageHistory: () => call<UsageHistoryView | null>("ai_usage_history"),
+  aiOpenStatsWindow: () => call<null>("ai_open_stats_window"),
+  aiOpenUsagePage: () => call<null>("ai_open_usage_page"),
 
   // Faz 3: tarayıcı köprüsü (§9)
   bridgeStatus: () => call<BridgeStatus>("bridge_status"),

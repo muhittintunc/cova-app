@@ -3,17 +3,42 @@
  * dışarıdan verilir, böylece test edilir ve sayfa değişince yalnızca
  * `selectors.json` güncellenir.
  *
- * Stratejiler sırayla denenir:
+ * Stratejiler `usagePage.strategies` sırasıyla denenir (yoksa aşağıdaki sıra);
+ * ilk sonuç veren kullanılır:
  * 1. `progress`: `role=progressbar` / `<progress>` öğeleri (aria-valuenow).
- * 2. `text`: bölüm metninde "%42" / "42% used" gibi bir yüzde.
+ * 2. `aria`: yüzdeyi erişilebilirlik metninde taşıyan öğeler
+ *    (`aria-label`, `aria-valuetext`, `title`).
+ * 3. `text`: bölüm metninde "%42" / "42% used" gibi bir yüzde.
+ * 4. `structural`: başlık gibi kısa bir etiket öğesinden başlayıp kardeş ve
+ *    üst öğelerde yüzde arar; sayfa sınıf adları değişse de çalışsın diye.
  * Her bulgunun penceresi, aynı bölümdeki etiket metninden çıkarılır.
  */
 import type { UsageWindow, WindowKind } from "./protocol";
 
+export type Strategy = "progress" | "aria" | "text" | "structural";
+
+export const DEFAULT_STRATEGIES: readonly Strategy[] = [
+  "progress",
+  "aria",
+  "text",
+  "structural",
+];
+
+/** Bu uzantının okuyabildiği en yeni `selectors.json` şeması. */
+export const SUPPORTED_SCHEMA = 2;
+
 export interface Selectors {
+  /** Yoksa 1 sayılır (Faz 3 dosyası). */
+  schema?: number;
   version: string;
   usagePage: {
     pathPattern: string;
+    /** Denenecek stratejiler ve sırası. */
+    strategies?: Strategy[];
+    /** `aria` stratejisi: yüzdeyi erişilebilirlik metninde taşıyan öğeler. */
+    ariaSelectors?: string[];
+    /** `structural` stratejisi: etiket öğeleri ve arama derinliği. */
+    structural?: { labelSelectors: string[]; maxDepth: number };
     sectionSelectors: string[];
     progressSelectors: string[];
     labels: { session: string[]; weekly: string[]; weeklyModel: string[] };
@@ -32,7 +57,7 @@ export interface Selectors {
 export interface UsageReading {
   plan?: string;
   windows: UsageWindow[];
-  strategy: "progress" | "text" | "none";
+  strategy: Strategy | "none";
   /**
    * Seçicilerin sayfada ne bulduğu. Hiç pencere okunamadığında Cova'ya
    * `selector.miss` ile gönderilir; böylece `selectors.json` güncellemesi
@@ -44,6 +69,18 @@ export interface UsageReading {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+
+/**
+ * Geçersiz bir CSS seçicisi (ör. uzaktan gelen dosyada) tüm okumayı
+ * düşürmesin: hatalı seçici boş sonuç sayılır.
+ */
+function qsa(root: ParentNode, q: string): Element[] {
+  try {
+    return Array.from(root.querySelectorAll(q));
+  } catch {
+    return [];
+  }
+}
 
 const clean = (s: string | null | undefined) =>
   (s ?? "").replace(/\s+/g, " ").trim();
@@ -224,7 +261,7 @@ function byProgress(
 ) {
   const out: UsageWindow[] = [];
   for (const q of sel.progressSelectors) {
-    for (const el of Array.from(root.querySelectorAll(q))) {
+    for (const el of qsa(root, q)) {
       const raw =
         el.getAttribute("aria-valuenow") ?? el.getAttribute("value") ?? "";
       const max = toNumber(
@@ -248,17 +285,94 @@ function byProgress(
   return out;
 }
 
+/** Bir metindeki ilk geçerli yüzde (0–100). */
+function percentIn(text: string, sel: Selectors["usagePage"]): number | null {
+  const pct = firstMatch(sel.percentPatterns, text);
+  if (!pct?.[1]) return null;
+  const n = toNumber(pct[1]);
+  return n === null || n > 100 ? null : n;
+}
+
+function byAria(root: ParentNode, sel: Selectors["usagePage"], now: number) {
+  const out: UsageWindow[] = [];
+  for (const q of sel.ariaSelectors ?? []) {
+    for (const el of qsa(root, q)) {
+      const own = clean(
+        [
+          el.getAttribute("aria-label"),
+          el.getAttribute("aria-valuetext"),
+          el.getAttribute("title"),
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+      if (!own || own.length > 300) continue;
+      const n = percentIn(own, sel);
+      if (n === null) continue;
+      const section = sectionOf(el, sel);
+      const kind =
+        classify(own, sel.labels) ??
+        (section ? classify(section.text, sel.labels) : null);
+      if (!kind) continue;
+      push(out, {
+        ...kind,
+        used_pct: n,
+        resets_at: resetFrom(section?.text ?? own, sel, now),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Kısa bir etiket öğesinden (başlık, `<p>`, `<span>`) başlar; önce kendi
+ * kardeşlerinde, sonra her üst düzeyde yüzde arar. Bölüm metni uzun olduğu
+ * için `text` stratejisinin atladığı sayfalar içindir.
+ */
+function byStructure(
+  root: ParentNode,
+  sel: Selectors["usagePage"],
+  now: number,
+) {
+  const out: UsageWindow[] = [];
+  const cfg = sel.structural;
+  if (!cfg) return out;
+  const depth = Math.max(0, Math.min(cfg.maxDepth, 6));
+  for (const q of cfg.labelSelectors) {
+    for (const label of qsa(root, q)) {
+      const own = clean(label.textContent);
+      if (!own || own.length > 80) continue;
+      const kind = classify(own, sel.labels);
+      if (!kind) continue;
+      let scope: Element | null = label;
+      for (let d = 0; scope && d <= depth; d += 1) {
+        const sibs: Element[] = scope.parentElement
+          ? Array.from(scope.parentElement.children)
+          : [scope];
+        const text = clean(sibs.map((e) => e.textContent).join(" "));
+        if (text.length > 600) break;
+        const n = percentIn(text, sel);
+        if (n !== null) {
+          push(out, { ...kind, used_pct: n, resets_at: resetFrom(text, sel, now) });
+          break;
+        }
+        scope = scope.parentElement;
+      }
+    }
+  }
+  return out;
+}
+
 function byText(root: ParentNode, sel: Selectors["usagePage"], now: number) {
   const out: UsageWindow[] = [];
   for (const q of sel.sectionSelectors) {
-    for (const el of Array.from(root.querySelectorAll(q))) {
+    for (const el of qsa(root, q)) {
       const text = clean(el.textContent);
       if (text.length === 0 || text.length > 300) continue;
       const kind = classify(text, sel.labels);
-      const pct = firstMatch(sel.percentPatterns, text);
-      if (!kind || !pct?.[1]) continue;
-      const n = toNumber(pct[1]);
-      if (n === null || n > 100) continue;
+      if (!kind) continue;
+      const n = percentIn(text, sel);
+      if (n === null) continue;
       push(out, { ...kind, used_pct: n, resets_at: resetFrom(text, sel, now) });
     }
     if (out.length > 0) break;
@@ -283,19 +397,31 @@ export function readUsagePage(
   now: number,
 ): UsageReading {
   const page = sel.usagePage;
-  let windows = byProgress(root, page, now);
-  let strategy: UsageReading["strategy"] = "progress";
-  if (windows.length === 0) {
-    windows = byText(root, page, now);
-    strategy = windows.length > 0 ? "text" : "none";
+  const runners: Record<
+    Strategy,
+    (r: ParentNode, s: Selectors["usagePage"], n: number) => UsageWindow[]
+  > = {
+    progress: byProgress,
+    aria: byAria,
+    text: byText,
+    structural: byStructure,
+  };
+  let windows: UsageWindow[] = [];
+  let strategy: UsageReading["strategy"] = "none";
+  for (const name of page.strategies ?? DEFAULT_STRATEGIES) {
+    const run = runners[name];
+    windows = run(root, page, now);
+    if (windows.length > 0) {
+      strategy = name;
+      break;
+    }
   }
   const bodyText = clean(
     (root as ParentNode & { textContent?: string | null }).textContent ?? "",
   ).slice(0, 20_000);
   const plan = firstMatch(page.planPatterns, bodyText)?.[1];
   let progressFound = 0;
-  for (const q of page.progressSelectors)
-    progressFound += root.querySelectorAll(q).length;
+  for (const q of page.progressSelectors) progressFound += qsa(root, q).length;
   const percentTextFound = firstMatch(page.percentPatterns, bodyText) !== null;
   return {
     windows: windows.map(stripUndefined),
@@ -319,7 +445,7 @@ export function readChatBanner(
   const cfg = sel.chatBanner;
   const out: UsageWindow[] = [];
   for (const q of cfg.bannerSelectors) {
-    for (const el of Array.from(root.querySelectorAll(q))) {
+    for (const el of qsa(root, q)) {
       const text = clean(el.textContent).slice(0, cfg.maxScanChars);
       if (!text) continue;
       const used = firstMatch(cfg.usedPatterns, text);
@@ -339,4 +465,108 @@ export function readChatBanner(
     }
   }
   return out;
+}
+
+const isStrArr = (v: unknown, min = 0): v is string[] =>
+  Array.isArray(v) &&
+  v.length >= min &&
+  v.length <= 64 &&
+  v.every((x) => typeof x === "string" && x.length > 0 && x.length <= 300);
+
+function regexesCompile(list: string[]): boolean {
+  try {
+    for (const p of list) new RegExp(p, "i");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * Bir seçici dosyasının şeklini ve düzenli ifadelerini denetler. Uzaktan
+ * gelen ya da bozulmuş bir dosya uzantıyı çökertmesin diye her yükleme bundan
+ * geçer; uymayan dosya yerine paketteki dosya kullanılır.
+ */
+export function validateSelectors(v: unknown): Selectors | null {
+  if (!isObj(v)) return null;
+  const schema = v.schema === undefined ? 1 : v.schema;
+  if (typeof schema !== "number" || schema < 1 || schema > SUPPORTED_SCHEMA)
+    return null;
+  if (typeof v.version !== "string" || !/^\d+(\.\d+){0,3}$/.test(v.version))
+    return null;
+  const u = v.usagePage;
+  const c = v.chatBanner;
+  if (!isObj(u) || !isObj(c)) return null;
+  if (typeof u.pathPattern !== "string") return null;
+  if (
+    !isStrArr(u.sectionSelectors) ||
+    !isStrArr(u.progressSelectors) ||
+    !isStrArr(u.percentPatterns, 1) ||
+    !isStrArr(u.resetPatterns) ||
+    !isStrArr(u.planPatterns)
+  )
+    return null;
+  const labels = u.labels;
+  if (
+    !isObj(labels) ||
+    !isStrArr(labels.session, 1) ||
+    !isStrArr(labels.weekly, 1) ||
+    !isStrArr(labels.weeklyModel)
+  )
+    return null;
+  if (u.strategies !== undefined) {
+    if (
+      !isStrArr(u.strategies, 1) ||
+      !u.strategies.every((s) => (DEFAULT_STRATEGIES as string[]).includes(s))
+    )
+      return null;
+  }
+  if (u.ariaSelectors !== undefined && !isStrArr(u.ariaSelectors)) return null;
+  if (u.structural !== undefined) {
+    const st = u.structural;
+    if (
+      !isObj(st) ||
+      !isStrArr(st.labelSelectors) ||
+      typeof st.maxDepth !== "number" ||
+      !Number.isInteger(st.maxDepth) ||
+      st.maxDepth < 0 ||
+      st.maxDepth > 6
+    )
+      return null;
+  }
+  if (
+    !isStrArr(c.bannerSelectors) ||
+    !isStrArr(c.usedPatterns) ||
+    !isStrArr(c.exhaustedPatterns) ||
+    typeof c.maxScanChars !== "number" ||
+    c.maxScanChars < 1 ||
+    c.maxScanChars > 5000
+  )
+    return null;
+  if (
+    !regexesCompile([
+      u.pathPattern,
+      ...u.percentPatterns,
+      ...u.resetPatterns,
+      ...u.planPatterns,
+      ...c.usedPatterns,
+      ...c.exhaustedPatterns,
+    ])
+  )
+    return null;
+  return v as unknown as Selectors;
+}
+
+/** "2026.12.2" > "2026.12.1"; sayısal parça karşılaştırması. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d > 0 ? 1 : -1;
+  }
+  return 0;
 }

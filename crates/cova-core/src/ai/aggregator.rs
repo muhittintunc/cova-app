@@ -8,9 +8,10 @@
 //! Kesin yüzde yoksa ve kullanıcı 5 saatlik token bütçesi tanımladıysa yüzde
 //! bütçeden tahmin edilir (`confidence = Estimated`, arayüzde `~` ön ekiyle).
 
+use super::plan::Budget;
 use crate::model::{
-    AiAlert, AiSourceStatus, AiState, AiUsage, AlertLevel, CliSession, Confidence, DataSource,
-    EpochMs, UsageWindowKind,
+    AiAlert, AiSourceStatus, AiState, AiUsage, AlertLevel, CliSession, CliStatus, Confidence,
+    DataSource, EpochMs, UsageWindowKind,
 };
 
 /// Bu süreden eski okumalar bayat sayılır.
@@ -97,8 +98,8 @@ pub fn merge(readings: &[AiUsage], now_ms: EpochMs) -> Vec<AiUsage> {
 }
 
 /// Kesin yüzdesi olmayan 5 saatlik okumalara bütçeden tahmini yüzde ekler.
-pub fn apply_budget(usages: &mut [AiUsage], session_budget_tokens: Option<u64>) {
-    let Some(budget) = session_budget_tokens.filter(|b| *b > 0) else {
+pub fn apply_budget(usages: &mut [AiUsage], budget: Option<Budget>) {
+    let Some(budget) = budget.filter(|b| b.tokens > 0) else {
         return;
     };
     for u in usages
@@ -106,18 +107,13 @@ pub fn apply_budget(usages: &mut [AiUsage], session_budget_tokens: Option<u64>) 
         .filter(|u| u.window == UsageWindowKind::Session5h && u.used_pct.is_none())
     {
         if let Some(t) = u.tokens {
-            #[allow(clippy::cast_precision_loss)]
-            let pct = (t.billable() as f64 / budget as f64 * 100.0).min(100.0);
-            #[allow(clippy::cast_possible_truncation)]
-            {
-                u.used_pct = Some(pct as f32);
-            }
+            u.used_pct = Some(budget.pct(&t));
             u.confidence = Confidence::Estimated;
         }
     }
 }
 
-fn level_of(pct: f32, t: AlertThresholds) -> AlertLevel {
+pub(crate) fn level_of(pct: f32, t: AlertThresholds) -> AlertLevel {
     if pct >= t.critical_pct {
         AlertLevel::Red
     } else if pct >= t.warn_pct {
@@ -167,14 +163,16 @@ pub struct StateInput<'a> {
     pub cli: Option<CliSession>,
     pub plan: Option<String>,
     pub sources: Vec<AiSourceStatus>,
-    pub session_budget_tokens: Option<u64>,
+    pub budget: Option<Budget>,
+    /// Claude Code oturumunun son olaydan çıkarılan durumu.
+    pub cli_status: Option<CliStatus>,
 }
 
 /// Okumalardan arayüze gidecek durumu üretir.
 #[must_use]
 pub fn build_state(input: StateInput<'_>, now_ms: EpochMs, t: AlertThresholds) -> AiState {
     let mut usages = merge(input.readings, now_ms);
-    apply_budget(&mut usages, input.session_budget_tokens);
+    apply_budget(&mut usages, input.budget);
     let alert = alert_level(&usages, t);
     let cli = input.cli.filter(|c| c.resets_at_ms > now_ms);
     AiState {
@@ -184,12 +182,15 @@ pub fn build_state(input: StateInput<'_>, now_ms: EpochMs, t: AlertThresholds) -
         cli,
         plan: input.plan,
         sources: input.sources,
+        budget: input.budget,
+        cli_status: input.cli_status,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::plan::BudgetBasis;
     use crate::model::TokenCounts;
 
     fn reading(source: DataSource, pct: Option<f32>, at: u64) -> AiUsage {
@@ -327,12 +328,24 @@ mod tests {
         let mut exact = reading(DataSource::BrowserBridge, Some(12.0), 0);
         exact.window = UsageWindowKind::Weekly;
         let mut v = vec![cli, exact];
-        apply_budget(&mut v, Some(250_000));
+        apply_budget(
+            &mut v,
+            Some(Budget {
+                tokens: 250_000,
+                basis: BudgetBasis::Billable,
+            }),
+        );
         assert_eq!(v[0].used_pct, Some(80.0), "önbellek okuması sayılmaz");
         assert_eq!(v[0].confidence, Confidence::Estimated);
         assert_eq!(v[1].used_pct, Some(12.0));
         let mut none = vec![reading(DataSource::LocalCli, None, 0)];
-        apply_budget(&mut none, Some(0));
+        apply_budget(
+            &mut none,
+            Some(Budget {
+                tokens: 0,
+                basis: BudgetBasis::Billable,
+            }),
+        );
         assert_eq!(none[0].used_pct, None);
     }
 
@@ -391,7 +404,10 @@ mod tests {
                 readings: &[cli],
                 active: true,
                 cli: Some(session.clone()),
-                session_budget_tokens: Some(1000),
+                budget: Some(Budget {
+                    tokens: 1000,
+                    basis: BudgetBasis::InputOutput,
+                }),
                 ..StateInput::default()
             },
             50,

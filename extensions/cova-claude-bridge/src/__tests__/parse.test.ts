@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import raw from "../../selectors.json";
 import {
   classify,
+  compareVersions,
   parseResetText,
   readChatBanner,
   readUsagePage,
   type Selectors,
+  validateSelectors,
 } from "../parse";
 
 const sel = raw as Selectors;
@@ -122,6 +124,106 @@ describe("readUsagePage", () => {
     );
     expect(r.windows).toEqual([]);
     expect(r.diag.percentTextFound).toBe(true);
+  });
+});
+
+describe("readUsagePage fallbacks", () => {
+  it("reads percentages from aria labels", () => {
+    const root = dom(`
+      <div><span>Current session</span>
+        <div aria-label="Current session: 64% used"></div></div>
+      <div><span>Weekly</span><div aria-valuetext="30 percent" title="30% used"></div></div>`);
+    const r = readUsagePage(root, sel, NOW);
+    expect(r.strategy).toBe("aria");
+    expect(r.windows.map((w) => [w.kind, w.used_pct])).toEqual([
+      ["session", 64],
+      ["weekly", 30],
+    ]);
+  });
+
+  it("walks from a label to a nearby percentage when sections are long", () => {
+    // Bölüm metni 300 karakteri aştığı için `text` stratejisi atlar.
+    const filler = "x ".repeat(200);
+    const root = dom(`
+      <main><div><h4>Current session</h4><div><b>71%</b></div></div>
+      <p>${filler}</p></main>`);
+    const page = { ...sel.usagePage, sectionSelectors: ["main"] };
+    const r = readUsagePage(root, { ...sel, usagePage: page }, NOW);
+    expect(r.strategy).toBe("structural");
+    expect(r.windows).toEqual([{ kind: "session", used_pct: 71 }]);
+  });
+
+  it("follows the configured strategy order", () => {
+    const root = dom(`
+      <section><h3>Current session</h3><p>10% used</p>
+        <div role="progressbar" aria-valuenow="42"></div></section>`);
+    const page = {
+      ...sel.usagePage,
+      strategies: ["text" as const, "progress" as const],
+    };
+    const r = readUsagePage(root, { ...sel, usagePage: page }, NOW);
+    expect(r.strategy).toBe("text");
+    expect(r.windows[0]?.used_pct).toBe(10);
+  });
+
+  it("skips a broken CSS selector instead of failing", () => {
+    const page = {
+      ...sel.usagePage,
+      progressSelectors: ["[[broken", ...sel.usagePage.progressSelectors],
+    };
+    const root = dom(
+      `<section><h3>Current session</h3><div role="progressbar" aria-valuenow="5"></div></section>`,
+    );
+    expect(
+      readUsagePage(root, { ...sel, usagePage: page }, NOW).windows,
+    ).toHaveLength(1);
+  });
+});
+
+describe("validateSelectors", () => {
+  it("accepts the bundled file", () => {
+    expect(validateSelectors(raw)).not.toBeNull();
+    expect(sel.schema).toBe(2);
+  });
+
+  it("accepts an older schema-1 file without the new fields", () => {
+    const old = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
+    delete old.schema;
+    const u = old.usagePage as Record<string, unknown>;
+    delete u.strategies;
+    delete u.ariaSelectors;
+    delete u.structural;
+    expect(validateSelectors(old)).not.toBeNull();
+  });
+
+  it("rejects files it can't use", () => {
+    const clone = () => JSON.parse(JSON.stringify(raw)) as Selectors;
+    const future = { ...clone(), schema: 3 };
+    const badRegex = clone();
+    badRegex.usagePage.percentPatterns = ["(unclosed"];
+    const badStrategy = clone();
+    (badStrategy.usagePage.strategies as string[]) = ["magic"];
+    const badVersion = { ...clone(), version: "latest" };
+    const noLabels = clone();
+    noLabels.usagePage.labels.session = [];
+    for (const bad of [
+      null,
+      "x",
+      future,
+      badRegex,
+      badStrategy,
+      badVersion,
+      noLabels,
+    ])
+      expect(validateSelectors(bad)).toBeNull();
+  });
+});
+
+describe("compareVersions", () => {
+  it("compares numerically, part by part", () => {
+    expect(compareVersions("2026.12.10", "2026.12.9")).toBe(1);
+    expect(compareVersions("2026.12.2", "2026.12.2")).toBe(0);
+    expect(compareVersions("2026.12", "2026.12.1")).toBe(-1);
   });
 });
 

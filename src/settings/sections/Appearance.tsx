@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ThemeId } from "../../ipc/bindings/ThemeId";
 import { THEMES } from "../../theme/themes";
-import { ProBadge, SectionTitle, useFeature } from "../controls";
+import { ProBadge, SectionTitle, UpgradeButton, useFeature } from "../controls";
 import { useStudio } from "../store";
 
 export const FREE_THEMES: readonly ThemeId[] = ["obsidian_dark", "pure_oled"];
@@ -58,6 +58,19 @@ export function ThemePicker() {
   );
 }
 
+/** Kilitli tema varsa seçicinin altında tek bir "Pro'ya Geç" satırı. */
+function ThemeUpgrade() {
+  const { t } = useTranslation();
+  const all = useFeature("extra_themes");
+  if (all) return null;
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3 text-xs text-white/60">
+      <span>{t("studio.appearance.themesLocked")}</span>
+      <UpgradeButton testId="upgrade-themes" />
+    </div>
+  );
+}
+
 export function AppearanceSection() {
   const { t } = useTranslation();
   return (
@@ -67,6 +80,7 @@ export function AppearanceSection() {
         {t("studio.appearance.themeHint")}
       </p>
       <ThemePicker />
+      <ThemeUpgrade />
     </section>
   );
 }

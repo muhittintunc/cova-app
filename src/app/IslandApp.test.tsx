@@ -221,6 +221,8 @@ describe("IslandApp", () => {
         alert: "none",
         cli: null,
         plan: null,
+        budget: null,
+        cliStatus: null,
         sources: [],
       });
     });

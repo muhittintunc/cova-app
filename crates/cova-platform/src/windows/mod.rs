@@ -18,6 +18,7 @@ mod policy_config;
 mod power;
 mod privacy;
 mod smtc;
+mod toast;
 mod window_shell;
 
 pub use audio::CoreAudio;
@@ -32,4 +33,5 @@ pub use foreground::ForegroundWatcher;
 pub use power::SystemPower;
 pub use privacy::RegistryPrivacy;
 pub use smtc::SmtcMedia;
+pub use toast::show_toast;
 pub use window_shell::Win32WindowShell;

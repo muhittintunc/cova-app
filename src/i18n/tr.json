@@ -11,7 +11,8 @@
     "hud": "Ses/parlaklık göstergesi",
     "micMute": "Mikrofonu sustur",
     "settings": "Ayarlar…",
-    "focus": "Odak Stüdyosu…"
+    "focus": "Odak Stüdyosu…",
+    "aiStats": "AI Kullanım Paneli"
   },
   "theme": {
     "obsidian_dark": "Obsidyen Koyu",
@@ -75,7 +76,14 @@
     "cliLine": "Yerel CLI: {{messages}} mesaj · {{tokens}} token",
     "refresh": "Yenile",
     "noDataHint": "Claude Code kullandığında veya tarayıcı köprüsünü eşleştirdiğinde burada görünür.",
-    "noPctHint": "yüzde için 5 saatlik bütçe tanımla"
+    "noPctHint": "yüzde için Ayarlar > AI'dan planını seç",
+    "phase": {
+      "working": "Claude çalışıyor",
+      "awaiting_approval": "Onay bekliyor",
+      "done": "Tamamlandı"
+    },
+    "staleBridge": "Son güncelleme: {{minutes}} dk önce — Yenilemek için tıkla",
+    "openStats": "Kullanım paneli"
   },
   "system": {
     "cpu": "CPU",
@@ -110,7 +118,10 @@
     "btBattery": "Pil %{{pct}}",
     "batteryLow": "Pil azaldı: %{{pct}}",
     "focusDone": "Odak süresi bitti, mola zamanı",
-    "breakDone": "Mola bitti, odağa dönme zamanı"
+    "breakDone": "Mola bitti, odağa dönme zamanı",
+    "aiWarning": "Claude kullanımı uyarı eşiğinde",
+    "aiCritical": "Claude limiti dolmak üzere",
+    "aiReset": "Claude limiti yenilendi"
   },
   "privacy": {
     "mic": "Mikrofon kullanımda: {{apps}}",
@@ -192,6 +203,17 @@
       "attemptsLeft_one": "{{count}} deneme hakkı",
       "attemptsLeft_other": "{{count}} deneme hakkı",
       "pairHint": "Kodu Cova Claude Bridge uzantısının penceresine gir."
+    },
+    "plan": {
+      "title": "Claude planı",
+      "preset": "{{name}} (~{{tokens}} token / 5 sa)",
+      "custom": "Özel bütçe",
+      "pro": "Claude Pro",
+      "max5x": "Claude Max 5x",
+      "max20x": "Claude Max 20x",
+      "hint": "Bütçe topluluk ölçümlerinden gelen bir tahmindir (girdi + çıktı token). Anthropic plan limitlerini token olarak yayımlamaz; köprü bağlıyken kesin yüzde kullanılır.",
+      "customHint": "Kendi 5 saatlik bütçeni yaz. Önbellek yazımı da sayılır.",
+      "desktopNotifications": "Windows bildirimleri (%80, %95 ve yenilenme)"
     }
   },
   "selectorMiss": {
@@ -213,7 +235,9 @@
       "too_large": "Öğe raf için çok büyük",
       "write_failed": "Öğe kaydedilemedi",
       "other": "Bu öğe rafa eklenemedi"
-    }
+    },
+    "freeLimit_one": "Free raf dolu ({{count}} öğe); yeni öğe en eskisinin yerine geçer",
+    "freeLimit_other": "Free raf dolu ({{count}} öğe); yeni öğe en eskisinin yerine geçer"
   },
   "focus": {
     "phase": {
@@ -263,7 +287,10 @@
       "app_blacklisted": "Kara listedeki uygulamadan kopyalanan kaydedilmedi",
       "empty": "Boş kopya atlandı",
       "too_large": "Çok büyük kopya atlandı"
-    }
+    },
+    "freeLimit_one": "Free: en fazla {{count}} öğe",
+    "freeLimit_other": "Free: en fazla {{count}} öğe",
+    "pinLocked": "Free'de sabitleme sınırına ulaşıldı"
   },
   "notes": {
     "title": "Hızlı Not",
@@ -322,7 +349,8 @@
     },
     "appearance": {
       "theme": "Tema",
-      "themeHint": "Free sürümde Obsidyen Koyu ve Saf OLED açıktır."
+      "themeHint": "Free sürümde Obsidyen Koyu ve Saf OLED açıktır.",
+      "themesLocked": "Diğer temalar Pro'da açılır."
     },
     "modules": {
       "hint": "Sıra, kompakt görünümde hangi bilginin önce gösterileceğini belirler.",
@@ -390,7 +418,8 @@
       "free": "Ücretsiz sürüm",
       "dev_unlock": "Geliştirici kilidi açık",
       "dev_key": "Geliştirici anahtarı",
-      "purchased": "Satın alınmış lisans"
+      "purchased": "Satın alınmış lisans",
+      "trial": "Pro denemesi"
     },
     "holder": "Sahip: {{holder}}",
     "validUntil": "Geçerlilik: {{date}}",
@@ -401,7 +430,9 @@
       "drop_shelf": "Drop Shelf",
       "clipboard_history": "Akıllı pano",
       "extra_themes": "Tüm temalar",
-      "multi_monitor_pick": "Monitör seçimi"
+      "multi_monitor_pick": "Monitör seçimi",
+      "unlimited_shelf": "Sınırsız raf",
+      "unlimited_clipboard": "Sınırsız pano geçmişi"
     },
     "devUnlock": "Tüm Pro özellikleri aç (geliştirici)",
     "devUnlockHint": "Kişisel ve geliştirme kullanımı içindir. Kapatınca Pro ayarlar kapanır.",
@@ -422,7 +453,12 @@
       "no_verifier": "Bu derlemede anahtar doğrulayıcı yok.",
       "unsupported": "Bu anahtar türü henüz desteklenmiyor.",
       "unknown": "Anahtar kabul edilmedi."
-    }
+    },
+    "upgrade": "Pro'ya Geç",
+    "trialLeft_one": "Pro denemesi: {{count}} gün kaldı",
+    "trialLeft_other": "Pro denemesi: {{count}} gün kaldı",
+    "trialEnded": "Pro denemesi bitti",
+    "freeLimits": "Free: raf {{shelf}} öğe, pano {{clipboard}} öğe"
   },
   "onboarding": {
     "step": "Adım {{n}}/{{total}}",
@@ -491,5 +527,43 @@
     "blocks_other": "{{count}} odak bloğu",
     "minutes": "{{minutes}} dk",
     "hoursMinutes": "{{hours}} sa {{minutes}} dk"
+  },
+  "desktopNotify": {
+    "warningTitle": "Claude kullanımı %{{pct}}",
+    "criticalTitle": "Claude limiti dolmak üzere: %{{pct}}",
+    "thresholdBody": "5 saatlik pencerenin büyük kısmı kullanıldı.",
+    "resetTitle": "Claude limiti yenilendi",
+    "resetBody": "Yeni 5 saatlik pencere başladı."
+  },
+  "aiStats": {
+    "windowTitle": "Cova AI Kullanım Paneli",
+    "title": "AI Kullanım Paneli",
+    "today": "Bugün",
+    "week": "Bu hafta",
+    "month": "Bu ay",
+    "tileDetail": "{{cost}} · {{messages}} mesaj",
+    "period": "Dönem",
+    "periods": {
+      "day": "Günlük",
+      "week": "Haftalık",
+      "month": "Aylık"
+    },
+    "chart": {
+      "day": "Son 14 günün token kullanımı",
+      "week": "Son 8 haftanın token kullanımı",
+      "month": "Son 6 ayın token kullanımı"
+    },
+    "col": {
+      "period": "Dönem",
+      "tokens": "Token",
+      "messages": "Mesaj",
+      "cost": "Tahmini maliyet",
+      "name": "Ad"
+    },
+    "byProject": "Projeye göre",
+    "byModel": "Modele göre",
+    "empty": "Henüz Claude Code geçmişi yok",
+    "emptyHint": "Claude Code oturumları .claude/projects altında birikince burada görünür.",
+    "footnote": "{{since}} tarihinden beri {{files}} oturum dosyası okundu. Maliyet API liste fiyatlarıyla tahmindir; abonelik ücretini göstermez."
   }
 }

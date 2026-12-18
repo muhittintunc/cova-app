@@ -6,11 +6,16 @@
 //! satır ayrıştırıcıyı durdurmaz. Claude Code aynı yanıtı birden çok satıra (ve
 //! devam ettirilen oturumlarda birden çok dosyaya) yazabildiği için `message.id` +
 //! `requestId` ile tekilleştirme yapılır.
+//!
+//! Aşama 2: satırlar ayrıca oturum durumu için olay olarak okunur
+//! ([`super::status`]) ve kullanım kaydına satırın `cwd` alanından proje adı eklenir.
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde_json::Value;
 
+use super::status::{EventKind, SessionEvent};
 use super::time::parse_rfc3339;
 use crate::model::{EpochMs, TokenCounts};
 
@@ -20,7 +25,16 @@ pub struct UsageEntry {
     pub ts_ms: EpochMs,
     pub session_id: Option<String>,
     pub model: Option<String>,
+    /// Satırın `cwd` alanının son parçası (proje klasörünün adı).
+    pub project: Option<String>,
     pub tokens: TokenCounts,
+}
+
+/// Bir satırın ayrıştırma sonucu.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LineResult {
+    pub usage: Option<UsageEntry>,
+    pub event: Option<SessionEvent>,
 }
 
 /// Ayrıştırma sayaçları (tanılama ve testler için).
@@ -41,8 +55,9 @@ pub struct ParseStats {
 /// Durumlu ayrıştırıcı: tekilleştirme anahtarlarını dosyalar arasında hatırlar.
 #[derive(Debug, Default)]
 pub struct JsonlParser {
-    /// Anahtar → kaydın zamanı (eski anahtarları budamak için).
-    seen: HashMap<String, EpochMs>,
+    /// Anahtarın özeti → kaydın zamanı (eski anahtarları budamak için). 92
+    /// günlük geçmişte bellek az kalsın diye metin değil 64 bit özet tutulur.
+    seen: HashMap<u64, EpochMs>,
     pub stats: ParseStats,
 }
 
@@ -54,6 +69,63 @@ fn str_at<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
+/// `C:\Users\a\cova-app` veya `/home/a/cova-app` → `cova-app`.
+#[must_use]
+pub fn project_name(cwd: &str) -> Option<String> {
+    cwd.trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+fn key_hash(mid: &str, rid: &str) -> u64 {
+    let mut h = DefaultHasher::new();
+    mid.hash(&mut h);
+    rid.hash(&mut h);
+    h.finish()
+}
+
+fn content_has(message: &Value, block_type: &str) -> bool {
+    message
+        .get("content")
+        .and_then(Value::as_array)
+        .is_some_and(|blocks| {
+            blocks
+                .iter()
+                .any(|b| b.get("type").and_then(Value::as_str) == Some(block_type))
+        })
+}
+
+/// Satırın oturum durumu için anlamı (varsa).
+fn event_kind(v: &Value) -> Option<EventKind> {
+    let message = v.get("message")?;
+    match str_at(v, "type")? {
+        "user" => {
+            if content_has(message, "tool_result") {
+                Some(EventKind::ToolResult)
+            } else if v.get("isMeta").and_then(Value::as_bool) == Some(true) {
+                None
+            } else {
+                Some(EventKind::UserPrompt)
+            }
+        }
+        "assistant" => {
+            if str_at(message, "model") == Some("<synthetic>") {
+                return None;
+            }
+            if content_has(message, "tool_use")
+                || str_at(message, "stop_reason") == Some("tool_use")
+            {
+                Some(EventKind::AssistantToolUse)
+            } else {
+                Some(EventKind::AssistantText)
+            }
+        }
+        _ => None,
+    }
+}
+
 impl JsonlParser {
     #[must_use]
     pub fn new() -> Self {
@@ -62,15 +134,41 @@ impl JsonlParser {
 
     /// Tek satırı işler. Sayılacak bir kullanım varsa döndürür.
     pub fn feed_line(&mut self, line: &str) -> Option<UsageEntry> {
+        self.feed(line).usage
+    }
+
+    /// Tek satırı işler: kullanım kaydı ve oturum olayı.
+    pub fn feed(&mut self, line: &str) -> LineResult {
         let line = line.trim();
         if line.is_empty() {
-            return None;
+            return LineResult::default();
         }
         self.stats.lines += 1;
         let Ok(v) = serde_json::from_str::<Value>(line) else {
             self.stats.invalid += 1;
-            return None;
+            return LineResult::default();
         };
+        let ts = str_at(&v, "timestamp").and_then(parse_rfc3339);
+        let project = str_at(&v, "cwd").and_then(project_name);
+        let event = match (event_kind(&v), ts) {
+            (Some(kind), Some(ts_ms)) => Some(SessionEvent {
+                ts_ms,
+                kind,
+                session_id: str_at(&v, "sessionId").map(str::to_owned),
+                project: project.clone(),
+            }),
+            _ => None,
+        };
+        let usage = self.usage_of(&v, ts, project);
+        LineResult { usage, event }
+    }
+
+    fn usage_of(
+        &mut self,
+        v: &Value,
+        ts: Option<EpochMs>,
+        project: Option<String>,
+    ) -> Option<UsageEntry> {
         let Some(message) = v.get("message").filter(|m| m.is_object()) else {
             self.stats.ignored += 1;
             return None;
@@ -85,7 +183,7 @@ impl JsonlParser {
             self.stats.ignored += 1;
             return None;
         }
-        let Some(ts_ms) = str_at(&v, "timestamp").and_then(parse_rfc3339) else {
+        let Some(ts_ms) = ts else {
             self.stats.invalid += 1;
             return None;
         };
@@ -99,8 +197,8 @@ impl JsonlParser {
             self.stats.ignored += 1;
             return None;
         }
-        if let (Some(mid), Some(rid)) = (str_at(message, "id"), str_at(&v, "requestId")) {
-            let key = format!("{mid}:{rid}");
+        if let (Some(mid), Some(rid)) = (str_at(message, "id"), str_at(v, "requestId")) {
+            let key = key_hash(mid, rid);
             if self.seen.contains_key(&key) {
                 self.stats.duplicates += 1;
                 return None;
@@ -110,8 +208,9 @@ impl JsonlParser {
         self.stats.entries += 1;
         Some(UsageEntry {
             ts_ms,
-            session_id: str_at(&v, "sessionId").map(str::to_owned),
+            session_id: str_at(v, "sessionId").map(str::to_owned),
             model,
+            project,
             tokens,
         })
     }
@@ -189,6 +288,81 @@ mod tests {
         let zero = r#"{"timestamp":"2026-12-15T10:00:00Z","message":{"model":"x","usage":{"input_tokens":0}}}"#;
         assert!(p.feed_line(zero).is_none());
         assert_eq!(p.stats.ignored, 2);
+    }
+
+    #[test]
+    fn project_comes_from_cwd() {
+        assert_eq!(
+            project_name("/home/a/cova-app/").as_deref(),
+            Some("cova-app")
+        );
+        assert_eq!(
+            project_name("C:\\Users\\a\\cova-app").as_deref(),
+            Some("cova-app")
+        );
+        assert_eq!(project_name("/"), None);
+        let mut p = JsonlParser::new();
+        let l = r#"{"type":"assistant","cwd":"/w/site","timestamp":"2026-12-15T10:00:00Z","message":{"model":"m","usage":{"input_tokens":3}}}"#;
+        assert_eq!(p.feed_line(l).unwrap().project.as_deref(), Some("site"));
+    }
+
+    #[test]
+    fn events_are_read_for_session_status() {
+        let mut p = JsonlParser::new();
+        let ts = "2026-12-15T10:00:00Z";
+        let kind = |p: &mut JsonlParser, l: String| p.feed(&l).event.map(|e| e.kind);
+        assert_eq!(
+            kind(
+                &mut p,
+                format!(
+                    r#"{{"type":"user","timestamp":"{ts}","message":{{"role":"user","content":"selam"}}}}"#
+                )
+            ),
+            Some(EventKind::UserPrompt)
+        );
+        assert_eq!(
+            kind(
+                &mut p,
+                format!(
+                    r#"{{"type":"user","timestamp":"{ts}","message":{{"role":"user","content":[{{"type":"tool_result","content":"ok"}}]}}}}"#
+                )
+            ),
+            Some(EventKind::ToolResult)
+        );
+        assert_eq!(
+            kind(
+                &mut p,
+                format!(
+                    r#"{{"type":"assistant","timestamp":"{ts}","message":{{"model":"m","content":[{{"type":"tool_use","name":"Bash"}}],"stop_reason":null}}}}"#
+                )
+            ),
+            Some(EventKind::AssistantToolUse)
+        );
+        assert_eq!(
+            kind(
+                &mut p,
+                format!(
+                    r#"{{"type":"assistant","timestamp":"{ts}","message":{{"model":"m","content":[{{"type":"text","text":"bitti"}}],"stop_reason":"end_turn"}}}}"#
+                )
+            ),
+            Some(EventKind::AssistantText)
+        );
+        assert_eq!(
+            kind(
+                &mut p,
+                format!(r#"{{"type":"summary","timestamp":"{ts}","summary":"x"}}"#)
+            ),
+            None
+        );
+        assert_eq!(
+            kind(
+                &mut p,
+                format!(
+                    r#"{{"type":"user","isMeta":true,"timestamp":"{ts}","message":{{"content":"x"}}}}"#
+                )
+            ),
+            None
+        );
     }
 
     #[test]

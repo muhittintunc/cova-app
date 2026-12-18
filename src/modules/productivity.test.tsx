@@ -18,7 +18,7 @@ import {
   initialProductivity,
   useProductivityStore,
 } from "../stores/productivity";
-import { FakeTransport, settingsFixture } from "../test/fakeTransport";
+import { FakeTransport, freeLicense, settingsFixture } from "../test/fakeTransport";
 import { ClipboardPanel, normalizeExeName } from "./clipboard/ClipboardPanel";
 import { FocusPanel, presetMinutes } from "./focus/FocusPanel";
 import { ScratchpadPanel } from "./notes/ScratchpadPanel";
@@ -120,7 +120,7 @@ describe("ShelfPanel", () => {
     useProductivityStore.setState({ shelf: [shelfItem({})] });
     mount(<ShelfPanel />);
     expect(screen.getByText("rapor.pdf")).toBeTruthy();
-    expect(screen.getByText("1/10")).toBeTruthy();
+    expect(screen.getByTestId("shelf-count").textContent).toBe("1");
     fireEvent.click(screen.getByLabelText("Panoya kopyala"));
     fireEvent.click(screen.getByLabelText("Raftan kaldır"));
     expect(fake.called("shelf_copy")[0]?.args).toEqual({ id: 1 });
@@ -180,6 +180,8 @@ describe("ClipboardPanel", () => {
         items: [clip({ id: 3 }), clip({ id: 4, preview: "sabit", pinned: true })],
         pinsPersisted: true,
         enabled: true,
+        limit: null,
+        canPin: true,
       },
     });
     mount(<ClipboardPanel />);
@@ -196,7 +198,13 @@ describe("ClipboardPanel", () => {
 
   it("atlanan kopyanın yalnızca nedenini ve kaydedilmeyen sabitleri bildirir", () => {
     useProductivityStore.setState({
-      clipboard: { items: [clip({ pinned: true })], pinsPersisted: false, enabled: true },
+      clipboard: {
+        items: [clip({ pinned: true })],
+        pinsPersisted: false,
+        enabled: true,
+        limit: null,
+        canPin: true,
+      },
       clipSkipped: { reason: "app_blacklisted", seq: 1 },
     });
     mount(<ClipboardPanel />);
@@ -269,5 +277,66 @@ describe("NotificationCapsule", () => {
     );
     expect(screen.getByText(/mola zamanı/)).toBeTruthy();
   });
+
+  it("Aşama 2: AI eşiğini tahmini yüzdeyle, yenilenmeyi düz metinle gösterir", () => {
+    const { unmount } = mount(
+      <NotificationCapsule
+        n={{
+          id: 2,
+          expiresAtMs: 0,
+          kind: { type: "ai_limit", level: "red", usedPct: 96, estimated: true },
+        }}
+      />,
+    );
+    expect(screen.getByText("Claude limiti dolmak üzere")).toBeTruthy();
+    expect(screen.getByText("~%96")).toBeTruthy();
+    unmount();
+    mount(<NotificationCapsule n={{ id: 3, expiresAtMs: 0, kind: { type: "ai_reset" } }} />);
+    expect(screen.getByText("Claude limiti yenilendi")).toBeTruthy();
+  });
 });
 
+describe("Aşama 2: Free sınırları", () => {
+  it("Free rafta sayaç 3'e göre yazılır; dolunca uyarı ve Pro'ya Geç görünür", () => {
+    useDataStore.setState({ license: freeLicense });
+    useProductivityStore.setState({
+      shelf: [shelfItem({ id: 1 }), shelfItem({ id: 2 }), shelfItem({ id: 3 })],
+    });
+    mount(<ShelfPanel />);
+    expect(screen.getByTestId("shelf-count").textContent).toBe("3/3");
+    expect(screen.getByTestId("shelf-free-limit").textContent).toContain("Free raf dolu");
+    fireEvent.click(screen.getByTestId("shelf-upgrade"));
+    expect(fake.called("settings_open_window")[0]?.args).toEqual({ route: "license" });
+  });
+
+  it("Free rafta yer varken uyarı yoktur", () => {
+    useDataStore.setState({ license: freeLicense });
+    useProductivityStore.setState({ shelf: [shelfItem({})] });
+    mount(<ShelfPanel />);
+    expect(screen.getByTestId("shelf-count").textContent).toBe("1/3");
+    expect(screen.queryByTestId("shelf-free-limit")).toBeNull();
+  });
+
+  it("Free panoda sınır yazılır ve sabitleme hakkı bitince sabitle düğmesi kapanır", () => {
+    useDataStore.setState({ license: freeLicense });
+    useProductivityStore.setState({
+      clipboard: {
+        items: [clip({ id: 7 }), clip({ id: 8, pinned: true })],
+        pinsPersisted: true,
+        enabled: true,
+        limit: 5,
+        canPin: false,
+      },
+    });
+    mount(<ClipboardPanel />);
+    expect(screen.getByTestId("clip-free-limit").textContent).toContain("en fazla 5");
+    const locked = screen.getByLabelText<HTMLButtonElement>(
+      "Free'de sabitleme sınırına ulaşıldı",
+    );
+    expect(locked.disabled).toBe(true);
+    // Sabitli öğenin sabitini kaldırmak her zaman serbesttir.
+    expect(
+      screen.getByLabelText<HTMLButtonElement>("Sabitlemeyi kaldır").disabled,
+    ).toBe(false);
+  });
+});

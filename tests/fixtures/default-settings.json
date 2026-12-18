@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "general": {
     "language": "tr",
     "autostart": false,
@@ -56,7 +56,9 @@
   "ai": {
     "warnPct": 80.0,
     "criticalPct": 95.0,
+    "plan": "pro",
     "sessionTokenBudget": null,
+    "desktopNotifications": true,
     "adminApiEnabled": false,
     "claudeDirOverride": null
   },
@@ -101,7 +103,8 @@
   "license": {
     "devUnlock": false,
     "keyHint": null,
-    "autoLocked": []
+    "autoLocked": [],
+    "trialStartedAt": null
   },
   "onboarding": {
     "completed": false

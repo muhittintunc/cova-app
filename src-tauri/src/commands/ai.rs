@@ -4,6 +4,7 @@ use std::path::Path;
 
 use cova_core::ai::admin::{SECRET_NAME, check_admin_key};
 use cova_core::ai::claude_dir::{ClaudeDirInfo, ClaudeDirOrigin, candidates};
+use cova_core::ai::history::UsageHistoryView;
 use serde_json::json;
 use tauri::{AppHandle, Manager, State};
 
@@ -80,4 +81,47 @@ pub fn ai_clear_admin_key(app: AppHandle) -> CmdResult<()> {
     crate::update_settings(&app, &json!({ "ai": { "adminApiEnabled": false } }))?;
     state.services.ai.refresh();
     Ok(())
+}
+
+/// Kullanım sayfasının sabit adresi. Bu komut başka bir adres açmaz.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub const USAGE_PAGE_URL: &str = "https://claude.ai/settings/usage";
+
+/// Claude Code CLI geçmişinin özeti (AI Kullanım Paneli). Kaynak yoksa `None`.
+#[tauri::command]
+pub fn ai_usage_history(state: State<'_, AppState>) -> Option<UsageHistoryView> {
+    state.services.ai.usage_history()
+}
+
+/// AI Kullanım Paneli penceresini açar.
+#[tauri::command]
+pub fn ai_open_stats_window(app: AppHandle) -> CmdResult<()> {
+    crate::ai_stats_window::open(&app)
+}
+
+/// Bayat köprü verisi için: varsayılan tarayıcıda Claude kullanım sayfasını açar.
+#[tauri::command]
+pub fn ai_open_usage_page() -> CmdResult<()> {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(USAGE_PAGE_URL)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| CommandError::Invalid(format!("tarayıcı açılamadı: {e}")))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err(cova_platform::PlatformError::Unsupported("yalnızca Windows'ta").into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::USAGE_PAGE_URL;
+
+    #[test]
+    fn usage_page_is_fixed_claude_address() {
+        assert_eq!(USAGE_PAGE_URL, "https://claude.ai/settings/usage");
+    }
 }

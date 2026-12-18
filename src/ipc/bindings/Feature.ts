@@ -3,4 +3,4 @@
 /**
  * Kilitlenebilen özellikler. Listede olmayan her şey ücretsizdir.
  */
-export type Feature = "ai_bridge" | "ai_admin_api" | "drop_shelf" | "clipboard_history" | "extra_themes" | "multi_monitor_pick";
+export type Feature = "ai_bridge" | "ai_admin_api" | "drop_shelf" | "clipboard_history" | "extra_themes" | "multi_monitor_pick" | "unlimited_shelf" | "unlimited_clipboard";

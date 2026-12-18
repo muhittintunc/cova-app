@@ -6,7 +6,13 @@
  * kısa bir bekleme süresinden sonra Cova'ya `selector.miss` gider, böylece
  * `selectors.json` güncellemesi gerektiği arayüzde görünür.
  */
-import { isUsagePage, onPageChange, selectors, send } from "./content-shared";
+import {
+  isUsagePage,
+  loadSelectors,
+  onPageChange,
+  selectors,
+  send,
+} from "./content-shared";
 import type { ExtMessage } from "./messages";
 import { MissGate } from "./miss-gate";
 import { readUsagePage } from "./parse";
@@ -27,7 +33,7 @@ function read(): void {
     clearRecheck();
     return;
   }
-  const r = readUsagePage(document.body, selectors, Date.now());
+  const r = readUsagePage(document.body, selectors(), Date.now());
   const decision = gate.observe(r.windows.length > 0, Date.now());
   if (decision.kind === "wait") {
     clearRecheck();
@@ -43,7 +49,7 @@ function read(): void {
       kind: "miss",
       payload: {
         page: "usage_page",
-        selectors_version: selectors.version,
+        selectors_version: selectors().version,
         progress_found: r.diag.progressFound,
         percent_text_found: r.diag.percentTextFound,
       },
@@ -56,13 +62,13 @@ function read(): void {
       ...(r.plan ? { plan: r.plan } : {}),
       windows: r.windows,
       source: "usage_page",
-      selectors_version: selectors.version,
+      selectors_version: selectors().version,
     },
   });
 }
 
 const now = onPageChange(read, 1_000);
-now();
+void loadSelectors().then(now);
 // Sayfa açık kaldıkça geri sayım ilerlesin ve Cova okumayı bayat saymasın.
 window.setInterval(read, 60_000);
 

@@ -1,18 +1,69 @@
 {
-  "$comment": "claude.ai sayfa yapısı değişince yalnızca bu dosya güncellenir. Her strateji sırayla denenir; ilk sonuç veren kullanılır. Canlı sayfaya karşı doğrulanmadı (bkz. docs/faz3-checklist.md).",
-  "version": "2026.12.1",
+  "$comment": "claude.ai sayfa yapısı değişince yalnızca bu dosya güncellenir. usagePage.strategies sırasıyla denenir; ilk sonuç veren kullanılır. Canlı sayfaya karşı doğrulanmadı (bkz. docs/asama2-windows-checklist.md).",
+  "schema": 2,
+  "version": "2026.12.2",
   "usagePage": {
     "pathPattern": "^/settings/usage",
-    "sectionSelectors": ["section", "[data-testid*='usage']", "li", "div"],
+    "strategies": [
+      "progress",
+      "aria",
+      "text",
+      "structural"
+    ],
+    "sectionSelectors": [
+      "section",
+      "[data-testid*='usage']",
+      "li",
+      "div"
+    ],
     "progressSelectors": [
       "[role='progressbar'][aria-valuenow]",
       "progress[value]",
-      "[data-testid*='progress'][aria-valuenow]"
+      "[data-testid*='progress'][aria-valuenow]",
+      "[role='meter'][aria-valuenow]"
     ],
+    "ariaSelectors": [
+      "[aria-label*='%']",
+      "[aria-valuetext*='%']",
+      "[title*='%']"
+    ],
+    "structural": {
+      "labelSelectors": [
+        "h2",
+        "h3",
+        "h4",
+        "[role='heading']",
+        "dt",
+        "label",
+        "p",
+        "span"
+      ],
+      "maxDepth": 3
+    },
     "labels": {
-      "session": ["current session", "session limit", "5-hour", "5 hour", "mevcut oturum", "oturum"],
-      "weekly": ["all models", "weekly limit", "weekly", "this week", "haftalık", "tüm modeller"],
-      "weeklyModel": ["opus", "sonnet", "haiku", "fable", "claude code"]
+      "session": [
+        "current session",
+        "session limit",
+        "5-hour",
+        "5 hour",
+        "mevcut oturum",
+        "oturum"
+      ],
+      "weekly": [
+        "all models",
+        "weekly limit",
+        "weekly",
+        "this week",
+        "haftalık",
+        "tüm modeller"
+      ],
+      "weeklyModel": [
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable",
+        "claude code"
+      ]
     },
     "percentPatterns": [
       "(\\d{1,3}(?:[.,]\\d+)?)\\s*%\\s*(?:used|kullanıldı)?",
@@ -23,10 +74,18 @@
       "(?:sıfırlan\\w*|yenilen\\w*)\\s*:?\\s*(.+)",
       "(.+?)\\s+(?:sonra\\s+)?sıfırlan\\w*"
     ],
-    "planPatterns": ["\\b(Free|Pro|Max(?:\\s*\\d+x)?|Team|Enterprise)\\s+plan\\b", "\\bplan:?\\s*(Free|Pro|Max(?:\\s*\\d+x)?|Team|Enterprise)\\b"]
+    "planPatterns": [
+      "\\b(Free|Pro|Max(?:\\s*\\d+x)?|Team|Enterprise)\\s+plan\\b",
+      "\\bplan:?\\s*(Free|Pro|Max(?:\\s*\\d+x)?|Team|Enterprise)\\b"
+    ]
   },
   "chatBanner": {
-    "bannerSelectors": ["[role='alert']", "[role='status']", "[data-testid*='limit']", "[data-testid*='banner']"],
+    "bannerSelectors": [
+      "[role='alert']",
+      "[role='status']",
+      "[data-testid*='limit']",
+      "[data-testid*='banner']"
+    ],
     "maxScanChars": 400,
     "usedPatterns": [
       "used\\s+(\\d{1,3})\\s*%\\s+of\\s+your\\s+(session|weekly)",

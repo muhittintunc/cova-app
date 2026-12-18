@@ -17,8 +17,8 @@ import {
   bridgeFixture,
   settingsFixture,
 } from "../../test/fakeTransport";
-import { AiPanel } from "./AiPanel";
-import { parseBudget } from "./AiSettings";
+import { AiPanel, staleBridgeMinutes } from "./AiPanel";
+import { parseBudget, PlanSection } from "./AiSettings";
 
 const NOW = Date.now();
 
@@ -47,6 +47,8 @@ function state(p: Partial<AiState>): AiState {
     cli: null,
     plan: null,
     sources: [],
+    budget: null,
+    cliStatus: null,
     ...p,
   };
 }
@@ -147,7 +149,7 @@ describe("AiPanel", () => {
     mount();
     expect(screen.getByTestId("ai-session-pct").textContent).toBe("—");
     expect(screen.getByTestId("ai-cli").textContent).toContain("7 mesaj");
-    expect(screen.getByText(/bütçe tanımla/)).toBeTruthy();
+    expect(screen.getByText(/planını seç/)).toBeTruthy();
     expect(screen.getByText(/Claude çalışıyor/)).toBeTruthy();
   });
 
@@ -312,3 +314,73 @@ describe("AiSettings", () => {
     expect(parseBudget("abc")).toBe("invalid");
   });
 });
+
+describe("Aşama 2: oturum durumu ve bayat köprü", () => {
+  it("Claude Code oturum durumunu ve projeyi gösterir", () => {
+    useDataStore.setState({
+      ai: state({
+        cliStatus: { phase: "awaiting_approval", project: "cova-app", sinceMs: NOW },
+      }),
+    });
+    mount();
+    expect(screen.getByTestId("ai-phase").textContent).toContain(
+      "Onay bekliyor · cova-app",
+    );
+  });
+
+  it("köprü okuması 15 dakikadan eskiyse yenileme düğmesi kullanım sayfasını açtırır", () => {
+    useDataStore.setState({
+      ai: state({ usages: [usage({ observedAtMs: NOW - 22 * 60_000, stale: true })] }),
+    });
+    mount();
+    const button = screen.getByTestId("ai-stale-bridge");
+    expect(button.textContent).toContain("Son güncelleme: 22 dk önce");
+    fireEvent.click(button);
+    expect(fake.called("ai_open_usage_page")).toHaveLength(1);
+  });
+
+  it("taze köprü okumasında veya köprüsüz durumda düğme yoktur", () => {
+    expect(staleBridgeMinutes(state({}), NOW)).toBeNull();
+    expect(
+      staleBridgeMinutes(
+        state({ usages: [usage({ source: "local_cli", observedAtMs: NOW - 3_600_000 })] }),
+        NOW,
+      ),
+    ).toBeNull();
+    expect(
+      staleBridgeMinutes(state({ usages: [usage({ observedAtMs: NOW - 16 * 60_000 })] }), NOW),
+    ).toBe(16);
+  });
+
+  it("kullanım paneli düğmesi ayrı pencereyi açar", () => {
+    useDataStore.setState({ ai: state({}) });
+    mount();
+    fireEvent.click(screen.getByLabelText("Kullanım paneli"));
+    expect(fake.called("ai_open_stats_window")).toHaveLength(1);
+  });
+});
+
+describe("Aşama 2: plan seçici", () => {
+  it("hazır planları tahmini bütçeyle listeler ve seçimi ayara yazar", () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <PlanSection />
+      </I18nextProvider>,
+    );
+    const select = screen.getByTestId<HTMLSelectElement>("ai-plan");
+    const labels = [...select.options].map((o) =>
+      o.textContent.replace(/\s/g, " "),
+    );
+    expect(labels).toEqual([
+      "Claude Pro (~19 B token / 5 sa)",
+      "Claude Max 5x (~88 B token / 5 sa)",
+      "Claude Max 20x (~220 B token / 5 sa)",
+      "Özel bütçe",
+    ]);
+    fireEvent.change(select, { target: { value: "max20x" } });
+    expect(fake.called("settings_update")[0]?.args).toEqual({
+      patch: { ai: { plan: "max20x" } },
+    });
+  });
+});
+

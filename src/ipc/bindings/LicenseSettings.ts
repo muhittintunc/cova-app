@@ -16,4 +16,10 @@ keyHint: string | null,
  * açık özellikler (pano, raf). Pro açılınca yalnızca bunlar geri açılır;
  * kullanıcının kendi kapattıkları kapalı kalır.
  */
-autoLocked: Array<Feature>, };
+autoLocked: Array<Feature>, 
+/**
+ * Şema v9: 7 günlük Pro denemesinin başladığı Unix saniyesi. Aynı değer
+ * işletim sistemi kasasında da tutulur; ayar dosyası silinince deneme
+ * yeniden başlamaz.
+ */
+trialStartedAt: number | null, };

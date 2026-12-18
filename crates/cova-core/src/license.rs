@@ -25,17 +25,64 @@ pub enum Feature {
     ClipboardHistory,
     ExtraThemes,
     MultiMonitorPick,
+    /// Aşama 2: rafta 3'ten fazla öğe.
+    UnlimitedShelf,
+    /// Aşama 2: panoda 5'ten fazla öğe.
+    UnlimitedClipboard,
 }
 
 impl Feature {
-    pub const ALL: [Feature; 6] = [
+    pub const ALL: [Feature; 8] = [
         Feature::AiBridge,
         Feature::AiAdminApi,
         Feature::DropShelf,
         Feature::ClipboardHistory,
         Feature::ExtraThemes,
         Feature::MultiMonitorPick,
+        Feature::UnlimitedShelf,
+        Feature::UnlimitedClipboard,
     ];
+
+    /// Aşama 2: Free sürümde de (sınırlı) açık olanlar.
+    pub const FREE: [Feature; 2] = [Feature::DropShelf, Feature::ClipboardHistory];
+}
+
+/// Aşama 2: Free sürümde rafın taşıyabileceği öğe sayısı.
+pub const FREE_SHELF_LIMIT: usize = 3;
+/// Aşama 2: Free sürümde panonun tutabileceği öğe sayısı (sabitliler dahil).
+pub const FREE_CLIPBOARD_LIMIT: usize = 5;
+/// Pro'da sabitlenmemiş pano geçmişinin bellek sınırı. Sabitliler sınırsızdır.
+pub const PRO_CLIPBOARD_HISTORY: usize = 200;
+/// İlk açılışta başlayan ücretsiz Pro denemesinin süresi.
+pub const TRIAL_DAYS: u64 = 7;
+pub const TRIAL_SECS: u64 = TRIAL_DAYS * 24 * 60 * 60;
+
+/// Pano sınırları.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClipLimits {
+    /// Sabitlenmemiş öğe sınırı.
+    pub history: usize,
+    /// Sabitliler dahil toplam sınır; `None` = yok.
+    pub total: Option<usize>,
+}
+
+impl Default for ClipLimits {
+    /// Lisans uygulanmadan önceki (Faz 4) davranış.
+    fn default() -> Self {
+        Self {
+            history: crate::clipboard::CLIP_HISTORY_LIMIT,
+            total: None,
+        }
+    }
+}
+
+impl ClipLimits {
+    /// Toplam sınır varsa en az bir son kopya için yer kalsın diye sabit sınırı
+    /// toplamdan bir eksiktir.
+    #[must_use]
+    pub fn max_pins(&self) -> Option<usize> {
+        self.total.map(|t| t.saturating_sub(1))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -57,6 +104,8 @@ pub enum LicenseSource {
     DevUnlock,
     DevKey,
     Purchased,
+    /// Aşama 2: 7 günlük ücretsiz deneme.
+    Trial,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -74,9 +123,34 @@ pub struct Entitlements {
 }
 
 impl Entitlements {
+    /// Free: raf ve pano sınırlı olarak açık.
     #[must_use]
     pub fn free() -> Self {
-        Self::default()
+        Self {
+            features: Feature::FREE.to_vec(),
+            ..Self::default()
+        }
+    }
+
+    /// Raf kapasitesi; `None` = sınırsız.
+    #[must_use]
+    pub fn shelf_capacity(&self) -> Option<usize> {
+        (!self.has(Feature::UnlimitedShelf)).then_some(FREE_SHELF_LIMIT)
+    }
+
+    #[must_use]
+    pub fn clip_limits(&self) -> ClipLimits {
+        if self.has(Feature::UnlimitedClipboard) {
+            ClipLimits {
+                history: PRO_CLIPBOARD_HISTORY,
+                total: None,
+            }
+        } else {
+            ClipLimits {
+                history: FREE_CLIPBOARD_LIMIT,
+                total: Some(FREE_CLIPBOARD_LIMIT),
+            }
+        }
     }
 
     #[must_use]
@@ -117,6 +191,39 @@ pub struct LicenseView {
     pub key_error: Option<String>,
     /// Sürüm derlemesinde Dev Unlock açık: arayüz "Owner/Dev" rozeti gösterir.
     pub owner_badge: bool,
+    /// Aşama 2: denemenin bitişi (Unix saniyesi); deneme hiç başlamadıysa `None`.
+    #[ts(type = "number | null")]
+    pub trial_ends_at: Option<u64>,
+    /// Denemeden kalan tam gün sayısı (yukarı yuvarlanır); bittiyse 0.
+    pub trial_days_left: Option<u32>,
+    pub free_shelf_limit: u32,
+    pub free_clipboard_limit: u32,
+}
+
+/// Denemenin bitişi.
+#[must_use]
+pub const fn trial_ends_at(started_at: u64) -> u64 {
+    started_at.saturating_add(TRIAL_SECS)
+}
+
+/// Denemeden kalan gün (yukarı yuvarlanmış). Deneme bittiyse 0.
+#[must_use]
+pub fn trial_days_left(started_at: u64, now_s: u64) -> u32 {
+    let left = trial_ends_at(started_at).saturating_sub(now_s);
+    u32::try_from(left.div_ceil(24 * 60 * 60)).unwrap_or(u32::MAX)
+}
+
+/// Deneme başlangıcı: ayar dosyasındaki ve kasadaki değerlerden erken olanı.
+/// Biri silinse de deneme yeniden başlamaz. İkisi de yoksa şimdi başlar.
+#[must_use]
+pub fn trial_start(settings: Option<u64>, vault: Option<u64>, now_s: u64) -> u64 {
+    match (settings, vault) {
+        (Some(a), Some(b)) => a.min(b),
+        (Some(a), None) | (None, Some(a)) => a,
+        (None, None) => now_s,
+    }
+    // Saat geri alınmışsa gelecekteki bir başlangıç denemeyi uzatmasın.
+    .min(now_s)
 }
 
 /// Ücretsiz sürümdeki iki tema (K10).
@@ -233,12 +340,14 @@ pub fn parse_verifying_key(hex: &str) -> Option<VerifyingKey> {
     VerifyingKey::from_bytes(&bytes).ok()
 }
 
-/// Yetkiyi hesaplar. Öncelik: Dev Unlock > geçerli geliştirici anahtarı > ücretsiz.
+/// Yetkiyi hesaplar. Öncelik: Dev Unlock > geçerli geliştirici anahtarı >
+/// süren deneme > ücretsiz.
 #[must_use]
 pub fn resolve(
     dev_unlock_allowed: bool,
     dev_unlock: bool,
     key: Option<&DevKeyClaims>,
+    trial: Option<TrialClock>,
 ) -> Entitlements {
     if dev_unlock_allowed && dev_unlock {
         return Entitlements::pro(LicenseSource::DevUnlock, None, None);
@@ -246,7 +355,20 @@ pub fn resolve(
     if let Some(c) = key {
         return Entitlements::pro(LicenseSource::DevKey, Some(c.holder.clone()), c.expires_at);
     }
+    if let Some(t) = trial {
+        let ends = trial_ends_at(t.started_at);
+        if t.now_s < ends {
+            return Entitlements::pro(LicenseSource::Trial, None, Some(ends));
+        }
+    }
     Entitlements::free()
+}
+
+/// Deneme hesabı için başlangıç ve şimdiki zaman (Unix saniyesi).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TrialClock {
+    pub started_at: u64,
+    pub now_s: u64,
 }
 
 /// Ayarları yetkiye uydurur: kilitli bir özelliği açan her alanı kapatır.
@@ -475,14 +597,71 @@ mod tests {
             expires_at: Some(9),
         };
         assert_eq!(
-            resolve(true, true, Some(&c)).source,
+            resolve(true, true, Some(&c), None).source,
             LicenseSource::DevUnlock
         );
-        assert_eq!(resolve(false, true, Some(&c)).source, LicenseSource::DevKey);
-        assert_eq!(resolve(false, true, None), Entitlements::free());
-        let pro = resolve(true, true, None);
+        assert_eq!(
+            resolve(false, true, Some(&c), None).source,
+            LicenseSource::DevKey
+        );
+        assert_eq!(resolve(false, true, None, None), Entitlements::free());
+        let pro = resolve(true, true, None, None);
         assert!(Feature::ALL.iter().all(|f| pro.has(*f)));
-        assert!(!Entitlements::free().has(Feature::DropShelf));
+        let free = Entitlements::free();
+        assert!(free.has(Feature::DropShelf) && free.has(Feature::ClipboardHistory));
+        assert!(!free.has(Feature::UnlimitedShelf) && !free.has(Feature::UnlimitedClipboard));
+        assert_eq!(free.shelf_capacity(), Some(FREE_SHELF_LIMIT));
+        assert_eq!(free.clip_limits().total, Some(FREE_CLIPBOARD_LIMIT));
+        assert_eq!(pro.shelf_capacity(), None);
+        assert_eq!(pro.clip_limits().total, None);
+    }
+
+    #[test]
+    fn trial_is_pro_for_seven_days() {
+        let day = 24 * 60 * 60;
+        let t = |now_s| {
+            Some(TrialClock {
+                started_at: 1_000,
+                now_s,
+            })
+        };
+        let e = resolve(false, false, None, t(1_000 + day));
+        assert_eq!(e.source, LicenseSource::Trial);
+        assert_eq!(e.valid_until, Some(1_000 + TRIAL_SECS));
+        assert!(Feature::ALL.iter().all(|f| e.has(*f)));
+        assert_eq!(
+            resolve(false, false, None, t(1_000 + TRIAL_SECS)),
+            Entitlements::free()
+        );
+        // Anahtar ve Dev Unlock denemenin önündedir.
+        let c = DevKeyClaims {
+            holder: "h".into(),
+            expires_at: None,
+        };
+        assert_eq!(
+            resolve(false, false, Some(&c), t(1_000)).source,
+            LicenseSource::DevKey
+        );
+        assert_eq!(
+            resolve(true, true, None, t(1_000)).source,
+            LicenseSource::DevUnlock
+        );
+    }
+
+    #[test]
+    fn trial_days_round_up_and_start_cannot_move_forward() {
+        let day = 24 * 60 * 60;
+        assert_eq!(trial_days_left(0, 0), 7);
+        assert_eq!(trial_days_left(0, 1), 7);
+        assert_eq!(trial_days_left(0, 6 * day + 1), 1);
+        assert_eq!(trial_days_left(0, 7 * day), 0);
+        assert_eq!(trial_days_left(0, 99 * day), 0);
+        assert_eq!(trial_start(Some(50), Some(40), 100), 40);
+        assert_eq!(trial_start(None, Some(40), 100), 40);
+        assert_eq!(trial_start(Some(50), None, 100), 50);
+        assert_eq!(trial_start(None, None, 100), 100);
+        // Gelecekteki bir başlangıç (saat geri alındı) şimdiye çekilir.
+        assert_eq!(trial_start(Some(500), None, 100), 100);
     }
 
     #[test]
@@ -492,7 +671,7 @@ mod tests {
         assert!(!theme_allowed(ThemeId::FrostedGlass, &free));
         assert!(theme_allowed(
             ThemeId::FrostedGlass,
-            &resolve(true, true, None)
+            &resolve(true, true, None, None)
         ));
     }
 
@@ -514,21 +693,18 @@ mod tests {
         let hit = enforce(&mut s, &Entitlements::free());
         assert_eq!(s.appearance.theme, ThemeId::ObsidianDark);
         assert_eq!(s.general.monitor, MonitorPref::Primary);
-        assert!(!s.bridge.enabled && !s.ai.admin_api_enabled && !s.clipboard.enabled);
+        assert!(!s.bridge.enabled && !s.ai.admin_api_enabled);
         for f in [
             Feature::ExtraThemes,
             Feature::MultiMonitorPick,
             Feature::AiBridge,
             Feature::AiAdminApi,
-            Feature::ClipboardHistory,
         ] {
             assert!(hit.contains(&f), "{f:?}");
         }
-        assert!(
-            s.modules
-                .iter()
-                .all(|m| !(m.enabled && matches!(m.id, ModuleId::Shelf | ModuleId::Clipboard)))
-        );
+        // Aşama 2: raf ve pano Free'de sınırlı olarak açık kalır.
+        assert!(s.clipboard.enabled);
+        assert!(!hit.contains(&Feature::ClipboardHistory) && !hit.contains(&Feature::DropShelf));
         // İkinci çağrı bir şey değiştirmez.
         assert!(enforce(&mut s, &Entitlements::free()).is_empty());
     }
@@ -539,15 +715,17 @@ mod tests {
         s.appearance.theme = ThemeId::FrostedGlass;
         s.bridge.enabled = true;
         let before = s.clone();
-        assert!(enforce(&mut s, &resolve(true, true, None)).is_empty());
+        assert!(enforce(&mut s, &resolve(true, true, None, None)).is_empty());
         assert_eq!(s, before);
     }
 
-    /// Free ilk açılış pano/rafı kapatır; Pro açılınca yalnızca bunlar geri gelir.
+    /// Yetkisi olmayan bir derleme pano/rafı kapatır; yetki gelince yalnızca
+    /// bunlar geri gelir. (Aşama 2'den beri Free'de ikisi de açık.)
     #[test]
     fn auto_locked_defaults_come_back_with_pro() {
+        let none = Entitlements::default();
         let mut s = Settings::default();
-        let hit = enforce(&mut s, &Entitlements::free());
+        let hit = enforce(&mut s, &none);
         assert!(remember_auto_locked(&mut s, &hit));
         assert!(!s.clipboard.enabled);
         assert_eq!(
@@ -555,9 +733,9 @@ mod tests {
             vec![Feature::DropShelf, Feature::ClipboardHistory]
         );
         assert!(!remember_auto_locked(&mut s, &hit), "tekrar eklenmez");
-        // Free'de geri açılmaz.
-        assert!(!restore_auto_locked(&mut s, &Entitlements::free()));
-        let pro = resolve(true, true, None);
+        // Yetki yokken geri açılmaz.
+        assert!(!restore_auto_locked(&mut s, &none));
+        let pro = resolve(true, true, None, None);
         assert!(restore_auto_locked(&mut s, &pro));
         assert!(s.clipboard.enabled);
         assert!(s.license.auto_locked.is_empty());
@@ -574,12 +752,15 @@ mod tests {
     fn user_disabled_pro_features_stay_off() {
         let mut s = Settings::default();
         s.clipboard.enabled = false; // kullanıcı Pro'dayken kendisi kapattı
-        assert!(!restore_auto_locked(&mut s, &resolve(true, true, None)));
+        assert!(!restore_auto_locked(
+            &mut s,
+            &resolve(true, true, None, None)
+        ));
         assert!(!s.clipboard.enabled);
         // Köprü gibi port açan özellikler hiçbir zaman otomatik geri açılmaz.
         let mut s = Settings::default();
         s.bridge.enabled = true;
-        let hit = enforce(&mut s, &Entitlements::free());
+        let hit = enforce(&mut s, &Entitlements::default());
         remember_auto_locked(&mut s, &hit);
         assert!(!s.license.auto_locked.contains(&Feature::AiBridge));
     }

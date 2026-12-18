@@ -1372,3 +1372,141 @@ Bu bölüm §25'in kabuk biçimlerini ve logosunu değiştirir; yerleşim, yatay
 - Gerçek Windows'ta denenmedi: 64×16 kabartının görev çubuğu çizgisiyle hizası (özellikle %125/%150 ölçekte yarım piksel), göz bebeği takibinin akıcılığı (uzakta 4 Hz yoklama), patilerin OLE sürüklemesi sırasında görünmesi, Odak Stüdyosu penceresinin konum hatırlaması, `ms-settings:notifications` bağlantısı, yeni ikonların tepside ve Başlat'ta görünüşü.
 
 Elle test listesi: `docs/yaratik-windows-checklist.md`.
+
+---
+
+## 27. Aşama 2: Claude limit zekâsı, plan bütçeleri ve Free/Pro dengesi (18 Aralık 2026)
+
+Aşama 1'in (§26) peeking yaratığı, logosu, Odak Stüdyosu penceresi ve şema v8
+yapısı olduğu gibi kaldı; bu aşama onların üzerine eklendi.
+
+### 27.1 Plan seçimi ve otomatik bütçe
+
+- `cova-core/ai/plan.rs`: `ClaudePlan` = `pro` (varsayılan), `max5x`, `max20x`,
+  `custom`. Ayarlar > AI'da "Claude planı" seçicisi; `custom` seçilince eski
+  `sessionTokenBudget` alanı görünür.
+- **Hazır bütçeler tahmindir.** Anthropic aboneliklerin 5 saatlik sınırını token
+  olarak yayımlamıyor; yardım merkezi yalnızca mesaj sayısı veriyor (Max 5x "en
+  az 225", Max 20x "en az 900" mesaj / 5 saat) ve sınırların değişebileceğini
+  söylüyor. Kullanılan değerler topluluk aracı Claude-Code-Usage-Monitor'ün
+  README'sindeki değerlerdir: Pro 19 000, Max 5x 88 000, Max 20x 220 000 token /
+  5 saat. O araç önbellek tokenlarını saymadığı için hazır planlarda yalnızca
+  girdi + çıktı sayılır (`BudgetBasis::InputOutput`). Özel bütçe eski davranışı
+  korur: girdi + çıktı + önbellek yazımı (`Billable`).
+- Tarayıcı köprüsü yokken CLI kullanıcısı ilk açılışta `~%` görür; köprü bağlıysa
+  kesin yüzde her zaman önce gelir (§22 önceliği değişmedi).
+
+### 27.2 CLI geçmişi, maliyet ve AI Kullanım Paneli
+
+- `cova-core/ai/history.rs`: her JSONL kaydı saat (UTC) + proje + model kovasına
+  eklenir; 92 günle sınırlı. Gün/hafta/ay sınırları arayüzde yerel saate göre
+  hesaplanır (`src/aistats/stats.ts`, hafta pazartesi başlar).
+- `cova-core/ai/pricing.rs`: **tahmini** maliyet, API liste fiyatlarıyla (önbellek
+  yazımı ×1,25, okuması ×0,1). Abonelik ücretini göstermez; tanınmayan model varsa
+  toplam "≥" ile gösterilir.
+- Ayrı pencere `ai-stats` (`src-tauri/ai_stats_window.rs`, rota `#/ai-stats`,
+  izinler `capabilities/ai-stats.json`). Tepside "AI Kullanım Paneli", AI
+  sekmesinde "Kullanım paneli" düğmesi açar. İçerik: dönem seçici (gün/hafta/ay),
+  günlük çubuk grafik, proje ve model tabloları. Komut: `ai_usage_history`.
+
+### 27.3 Oturum durumu
+
+- `cova-core/ai/status.rs`, son JSONL olayının türü ve yaşından **tahmin**:
+  kullanıcı mesajı/araç sonucu → "Claude çalışıyor"; sonucu 15 sn'de gelmeyen araç
+  çağrısı → "Onay bekliyor"; 8 sn sessiz kalan metin yanıtı → "Tamamlandı";
+  30 dk'dan eski oturum gösterilmez.
+- Bilinen sınır: uzun süren bir kabuk komutu da "Onay bekliyor" görünür, çünkü
+  JSONL'de izin isteği ayrı bir olay olarak yazılmıyor.
+
+### 27.4 Bildirimler
+
+- `cova-core/ai/notify.rs`: uyarı (varsayılan %80) ve kritik (%95) eşiği her 5
+  saatlik pencerede bir kez; pencere kimliği yenilenme zamanının 30 dakikalık
+  dilimidir (tarayıcıdan okunan "x sa y dk sonra" her okumada oynadığı için).
+- Yenilenme bildirimi yalnızca o pencerede uyarı eşiğine ulaşıldıysa gider; her
+  5 saatte bir anlamsız bildirim olmasın diye.
+- Masaüstü: `cova-platform/windows/toast.rs`, `ToastNotificationManager` +
+  `CreateToastNotifierWithId("app.cova.desktop")`. Yeni bağımlılık yok
+  (`windows` crate'ine `UI_Notifications`, `Data_Xml_Dom` özellikleri eklendi).
+  Ayarlar > AI > "Windows bildirimleri" (açık). Adadaki kapsül her durumda çıkar.
+- Bilinen sınır: bildirim durumu bellekte tutulur; uygulama yeniden başlarsa
+  aynı pencere için bir kez daha bildirim gelebilir.
+
+### 27.5 Bayat köprü
+
+- Köprü okuması 15 dakikadan eskiyse AI panelinde "Son güncelleme: X dk önce —
+  Yenilemek için tıkla" düğmesi çıkar. `ai_open_usage_page` yalnızca sabit
+  `https://claude.ai/settings/usage` adresini varsayılan tarayıcıda açar
+  (Windows'ta `explorer.exe <adres>`; yeni eklenti yok). Adres hiçbir girdiden
+  alınmaz.
+
+### 27.6 Uzantı dayanıklılığı
+
+- `selectors.json` şema 2, sürüm `2026.12.2`. `usagePage.strategies` sırası:
+  `progress` → `aria` (`aria-label`, `aria-valuetext`, `title` içinde yüzde) →
+  `text` → `structural` (kısa etiket öğesinden kardeş/üst öğelerde yüzde arar,
+  `maxDepth` 3). Şema 1 dosyalar hâlâ okunur.
+- Geçersiz CSS seçicisi artık okumayı düşürmez (`qsa` boş döner).
+  `validateSelectors` dosyanın şeklini, sürüm biçimini, şemayı ve tüm düzenli
+  ifadelerin derlendiğini denetler.
+- **İmzalı uzak güncelleme, varsayılan kapalı:** yalnızca uzantı
+  `COVA_SELECTORS_URL` (https) ve `COVA_SELECTORS_PUBKEY` (ham Ed25519 açık
+  anahtarı, base64) ile derlenirse açılır pencerede "Seçici güncellemelerini
+  otomatik al (imzalı)" anahtarı görünür; ikisi de verilmezse özellik yoktur.
+  Kullanıcı açarsa service worker günde bir kez zarfı indirir
+  (`{payload, signature}`), WebCrypto Ed25519 ile doğrular, şekli denetler ve
+  yalnızca daha yeni sürümü `chrome.storage.local`'a yazar. İçerik betikleri
+  kayıtlı dosyayı yalnızca anahtar açıkken ve sürüm paketteki dosyadan yeniyse
+  kullanır. Kapatınca kayıt silinir. Ed25519 desteklemeyen tarayıcıda paketteki
+  dosya kalır. Yeni manifest izni yok; sunucunun CORS başlığı vermesi gerekir.
+  İmzalama: `extensions/cova-claude-bridge/scripts/sign-selectors.mjs`
+  (`keygen`, `sign`; yalnızca Node `crypto`). Bu depoda adres ve anahtar
+  tanımlı değil; CI derlemesinde özellik kapalıdır.
+
+### 27.7 Free / Pro ve 7 günlük deneme
+
+- Free: Drop Shelf 3 öğe (dolunca en eskisinin yerine geçer), Akıllı Pano toplam
+  5 öğe (sabitlenenler dahil, en çok 4 sabit). Pro: raf 200, pano geçmişi 200 +
+  sınırsız sabit, kesin tarayıcı limiti, Admin API, tüm temalar, monitör seçimi.
+- Yeni özellikler `unlimited_shelf`, `unlimited_clipboard`. Kilit Rust'ta kalır
+  (`pro_required`).
+- Deneme: `license.trialStartedAt` ilk açılışta yazılır, ayrıca anahtar
+  zincirine kopyalanır; ikisinden erken olan geçerlidir (ayar dosyasını silmek
+  denemeyi yeniden başlatmaz). Süre 7 gün; Ayarlar > Lisans kalan günü gösterir.
+  Lisans kaynağı `trial` olarak görünür.
+- "Pro'ya Geç" düğmeleri: Ayarlar > Modüller'deki kilitli satırlar, Görünüm'deki
+  tema kilidi, raf ve pano sınır uyarıları. Hepsi Ayarlar > Lisans'a götürür;
+  orada düğme anahtar alanına odaklanır (satın alma akışı yok).
+
+### 27.8 Ayar şeması v9
+
+- Eklenen: `ai.plan`, `ai.desktopNotifications`, `license.trialStartedAt`.
+- Göç `v8_to_v9`: elle bütçe girilmişse `plan = custom` (değer korunur), yoksa
+  `pro`; bildirimler açık; deneme boş (ilk açılışta başlar). Free artık raf ve
+  panoyu sınırlı kullanabildiği için `autoLocked` içindeki raf ve pano yeniden
+  açılır.
+
+### 27.9 Plandan sapmalar
+
+1. "Sınırsız" raf ve pano geçmişi 200 öğelik bir güvenlik tavanıdır (disk ve
+   bellek için); sabitlenen pano öğeleri sınırsızdır.
+2. Free pano sınırı sabitlenenleri de sayar; deneme biterken fazla sabitler
+   silinmez, yalnızca yenisi eklenemez. Raf ise en yeni 3 öğeye indirilir.
+3. Mevcut (v8) kullanıcılar da güncellemeden sonraki ilk açılışta 7 günlük
+   deneme alır.
+4. Free artık rafı ve panoyu sınırlı kullandığı için bu ikisinin Pro kilit
+   kartı Free'de görünmez; yerine sınır uyarısı ve "Pro'ya Geç" bağlantısı çıkar.
+5. Hazır plan bütçeleri resmî değil, topluluk tahminidir (27.1).
+
+### 27.10 Doğrulanmamış noktalar
+
+- Gerçek Windows'ta denenmedi: masaüstü bildiriminin görünmesi (kurulumla gelen
+  Başlat kısayolu ve AUMID gerekir; kurulumsuz `cova.exe` ile görünmeyebilir),
+  AI Kullanım Paneli penceresi, `explorer.exe` ile kullanım sayfasının açılması,
+  oturum durumunun gerçek Claude Code oturumuyla uyumu.
+- `selectors.json` canlı claude.ai sayfasında denenmedi; yeni `aria` ve
+  `structural` stratejileri tahminî sayfa yapılarıyla test edildi.
+- Uzak güncelleme gerçek bir sunucu ve tarayıcıyla denenmedi (doğrulama Node
+  WebCrypto ile test edildi).
+
+Elle test listesi: `docs/asama2-windows-checklist.md`.

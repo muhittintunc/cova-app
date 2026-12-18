@@ -123,6 +123,7 @@ fn build_menu(
         None::<&str>,
     )?;
     let focus = MenuItem::with_id(app, "focus", tr("tray.focus"), true, None::<&str>)?;
+    let ai_stats = MenuItem::with_id(app, "ai_stats", tr("tray.aiStats"), true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", tr("tray.settings"), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", tr("tray.quit"), true, None::<&str>)?;
 
@@ -139,6 +140,7 @@ fn build_menu(
             &reduced,
             &PredefinedMenuItem::separator(app)?,
             &focus,
+            &ai_stats,
             &settings,
             &quit,
         ],
@@ -248,6 +250,11 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
         ("focus", None) => {
             if let Err(e) = crate::focus_window::open(app) {
                 tracing::warn!("odak penceresi açılamadı: {e}");
+            }
+        }
+        ("ai_stats", None) => {
+            if let Err(e) = crate::ai_stats_window::open(app) {
+                tracing::warn!("AI paneli açılamadı: {e}");
             }
         }
         ("quit", None) => app.exit(0),

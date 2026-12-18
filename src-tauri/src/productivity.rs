@@ -14,7 +14,7 @@ use cova_core::clipboard::{ClipHistory, ClipItem, ClipboardView, Decision, decid
 use cova_core::focus::FocusPhase;
 use cova_core::focus_log::{FocusLog, FocusSession, minutes_of};
 use cova_core::fsutil::write_atomic;
-use cova_core::license::Feature;
+use cova_core::license::{Entitlements, Feature};
 use cova_core::model::NotificationKind;
 use cova_core::shelf::{
     DroppedContent, NewShelfItem, Shelf, ShelfItem, fragment_file_name, plan_drop,
@@ -182,10 +182,13 @@ impl Productivity {
         let mut items: Vec<ClipItem> = clips.items().to_vec();
         // Sabitliler üstte; her grup kendi içinde en yeniden eskiye.
         items.sort_by_key(|i| !i.pinned);
+        let limits = clips.limits();
         ClipboardView {
             items,
             pins_persisted: self.pins_persisted.load(Ordering::Relaxed),
             enabled,
+            limit: limits.total.and_then(|t| u32::try_from(t).ok()),
+            can_pin: clips.can_pin(),
         }
     }
 
@@ -243,6 +246,16 @@ impl Productivity {
             delete_owned(&item);
         }
         Ok(())
+    }
+
+    /// Aşama 2: lisans sınırlarını raf ve panoya uygular. Bir şey çıktıysa `true`.
+    pub fn apply_limits(&self, ent: &Entitlements) -> bool {
+        let evicted = self.shelf.lock().set_capacity(ent.shelf_capacity());
+        for item in &evicted {
+            delete_owned(item);
+        }
+        let trimmed = self.clips.lock().set_limits(ent.clip_limits());
+        !evicted.is_empty() || trimmed > 0
     }
 
     fn clear_shelf(&self) {
@@ -758,8 +771,15 @@ pub fn clipboard_pin(app: AppHandle, id: u64, pinned: bool) -> CmdResult<Clipboa
     crate::license::require(&app, Feature::ClipboardHistory)?;
     let state = app.state::<AppState>();
     let p = &state.productivity;
-    if !p.clips.lock().set_pinned(id, pinned) {
-        return Err(CommandError::Invalid("pano öğesi bulunamadı".into()));
+    {
+        let mut clips = p.clips.lock();
+        if pinned && !clips.can_pin() {
+            // Free: en çok 4 sabit (toplam 5 öğe içinde). Arayüz "Pro'ya Geç" gösterir.
+            return Err(CommandError::Locked(Feature::UnlimitedClipboard));
+        }
+        if !clips.set_pinned(id, pinned) {
+            return Err(CommandError::Invalid("pano öğesi bulunamadı".into()));
+        }
     }
     p.save_pins(&state.services);
     emit_clipboard(&app);

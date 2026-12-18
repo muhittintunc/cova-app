@@ -11,7 +11,8 @@ use parking_lot::Mutex;
 use serde::Serialize;
 use tokio::sync::{broadcast, mpsc};
 
-use cova_core::ai::{AlertThresholds, StateInput, alert_for, build_state};
+use cova_core::ai::notify::{AiNotice, AiNotifier};
+use cova_core::ai::{AlertThresholds, Budget, StateInput, alert_for, build_state, plan_budget};
 use cova_core::arbiter::{ArbiterThresholds, IslandModel};
 use cova_core::fullscreen::{BorderlessMode, ForegroundState, VisibilityState, decide};
 use cova_core::hud::HudGate;
@@ -35,6 +36,12 @@ pub enum UiEvent {
     Ai(AiState),
     /// Uyarı seviyesi değişti (%80 amber, %95 kırmızı). Seviye düşünce de yayınlanır.
     AiAlert(AiAlert),
+    /// Aşama 2: eşik geçildi ya da 5 saatlik pencere yenilendi. `desktop`
+    /// Windows masaüstü bildirimi de gönderilsin mi demektir (Ayarlar > AI).
+    AiNotice {
+        notice: AiNotice,
+        desktop: bool,
+    },
     Telemetry(TelemetrySample),
     Volume(VolumeState),
     Outputs(Vec<AudioDevice>),
@@ -54,6 +61,7 @@ impl UiEvent {
             Self::Media(_) => "media://snapshot",
             Self::Ai(_) => "ai://state",
             Self::AiAlert(_) => "ai://alert",
+            Self::AiNotice { .. } => "ai://notice",
             Self::Telemetry(_) => "system://telemetry",
             Self::Volume(_) => "system://volume",
             Self::Outputs(_) => "system://outputs",
@@ -77,6 +85,7 @@ impl UiEvent {
             Self::Media(x) => v(x),
             Self::Ai(x) => v(x),
             Self::AiAlert(x) => v(x),
+            Self::AiNotice { notice, .. } => v(notice),
             Self::Telemetry(x) => v(x),
             Self::Volume(x) => v(x),
             Self::Outputs(x) => v(x),
@@ -91,6 +100,11 @@ impl UiEvent {
     }
 }
 
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn pct_u8(p: f32) -> u8 {
+    p.round().clamp(0.0, 100.0) as u8
+}
+
 /// Olayların gideceği yer.
 pub trait EventSink: Send + Sync {
     fn emit(&self, event: &UiEvent);
@@ -102,8 +116,10 @@ pub struct RuntimeConfig {
     pub modules: Vec<ModuleConfig>,
     pub arbiter: ArbiterThresholds,
     pub ai: AlertThresholds,
-    /// Kullanıcının 5 saatlik token bütçesi (kesin yüzde yokken `~` tahmini için).
-    pub session_budget_tokens: Option<u64>,
+    /// Seçilen plana göre 5 saatlik token bütçesi (kesin yüzde yokken `~` tahmini için).
+    pub budget: Option<Budget>,
+    /// Eşik ve yenilenme bildirimleri masaüstüne de gitsin mi.
+    pub desktop_notifications: bool,
     /// AI sağlayıcısına geçen ayarlar (özel `.claude` klasörü, Admin API).
     pub ai_provider: AiProviderConfig,
     pub telemetry_every: Duration,
@@ -124,7 +140,8 @@ impl RuntimeConfig {
                 warn_pct: s.ai.warn_pct,
                 critical_pct: s.ai.critical_pct,
             },
-            session_budget_tokens: s.ai.session_token_budget.filter(|b| *b > 0),
+            budget: plan_budget(s.ai.plan, s.ai.session_token_budget),
+            desktop_notifications: s.ai.desktop_notifications,
             ai_provider: AiProviderConfig {
                 claude_dir_override: s.ai.claude_dir_override.clone(),
                 admin_api_enabled: s.ai.admin_api_enabled,
@@ -252,6 +269,7 @@ struct Loop {
     last_ai: Option<AiUpdate>,
     /// Son yayınlanan uyarı (seviye + pencere); yalnızca değişince yeniden yayınlanır.
     last_alert: Option<(AlertLevel, Option<UsageWindowKind>)>,
+    notifier: AiNotifier,
     hud: HudGate,
     island_monitor: String,
     /// Parlaklığı izlenen/ayarlanan monitörün `DisplayControl` kimliği.
@@ -283,11 +301,32 @@ impl Loop {
                 cli: update.cli.clone(),
                 plan: update.plan.clone(),
                 sources: update.sources.clone(),
-                session_budget_tokens: self.config.session_budget_tokens,
+                budget: self.config.budget,
+                cli_status: update.cli_status.clone(),
             },
             now,
             self.config.ai,
         );
+        for notice in self.notifier.observe(&state.usages, self.config.ai, now) {
+            let kind = match &notice {
+                AiNotice::Threshold {
+                    level,
+                    used_pct,
+                    estimated,
+                    ..
+                } => NotificationKind::AiLimit {
+                    level: *level,
+                    used_pct: pct_u8(*used_pct),
+                    estimated: *estimated,
+                },
+                AiNotice::Reset => NotificationKind::AiReset,
+            };
+            self.model.notify(kind, now);
+            self.send(UiEvent::AiNotice {
+                notice,
+                desktop: self.config.desktop_notifications,
+            });
+        }
         self.last_ai = Some(update);
         let alert = alert_for(&state.usages, self.config.ai);
         let key = (alert.level, alert.window);
@@ -429,8 +468,7 @@ impl Loop {
         self.model.set_modules(config.modules.clone());
         self.model.set_thresholds(config.arbiter);
         self.hud.set_mode(config.hud_mode);
-        let ai_changed = config.ai != self.config.ai
-            || config.session_budget_tokens != self.config.session_budget_tokens;
+        let ai_changed = config.ai != self.config.ai || config.budget != self.config.budget;
         if config.ai_provider != self.config.ai_provider {
             self.services.ai.configure(&config.ai_provider);
         }
@@ -488,6 +526,7 @@ async fn run(
         snapshot,
         last_ai: None,
         last_alert: None,
+        notifier: AiNotifier::new(),
     };
     lp.services.ai.configure(&lp.config.ai_provider);
     lp.initial().await;

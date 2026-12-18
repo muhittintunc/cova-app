@@ -212,6 +212,37 @@ describe("Lisans", () => {
     });
   });
 
+  it("Aşama 2: denemeden kalan günleri ve Free'de Pro'ya Geç düğmesini gösterir", async () => {
+    fake.reply("license_state", {
+      ...proLicense,
+      entitlements: { ...proLicense.entitlements, source: "trial" },
+      trialEndsAt: Math.floor(Date.now() / 1000) + 5 * 86_400,
+      trialDaysLeft: 5,
+    });
+    await mount("#/license");
+    expect(screen.getByTestId("trial-status").textContent).toBe(
+      "Pro denemesi: 5 gün kaldı",
+    );
+    expect(screen.getByText("Pro denemesi")).toBeTruthy();
+    expect(screen.queryByTestId("upgrade-license")).toBeNull();
+  });
+
+  it("deneme bitince bunu söyler; Pro'ya Geç anahtar kutusuna odaklar", async () => {
+    fake.reply("license_state", { ...freeLicense, trialDaysLeft: 0 });
+    await mount("#/license");
+    expect(screen.getByTestId("trial-status").textContent).toBe(
+      "Pro denemesi bitti",
+    );
+    fireEvent.click(screen.getByTestId("upgrade-license"));
+    expect(document.activeElement).toBe(screen.getByLabelText("Lisans anahtarı"));
+  });
+
+  it("kilitli tema ve modül satırlarındaki Pro'ya Geç Lisans sayfasına götürür", async () => {
+    await mount("#/appearance");
+    fireEvent.click(screen.getByTestId("upgrade-themes"));
+    expect(useStudio.getState().route).toBe("license");
+  });
+
   it("saklı anahtarın yalnızca son karakterlerini gösterir", async () => {
     fake.reply("license_state", { ...freeLicense, keyHint: "AB12" });
     await mount("#/license");
@@ -292,12 +323,12 @@ describe("Odak Stüdyosu ve ilk dosya adımı (§26)", () => {
     );
   });
 
-  it("Free sürümde ilk dosya adımı Pro olduğunu söyler, örnek düğmesi yoktur", async () => {
+  it("Aşama 2: Free sürümde de ilk dosya adımı açıktır (raf 3 öğeyle sınırlı)", async () => {
     await mount("#/onboarding");
     for (let i = 0; i < STEPS.indexOf("drop"); i++) {
       fireEvent.click(screen.getByRole("button", { name: "İleri" }));
     }
-    expect(screen.getByRole("status").textContent).toContain("Pro");
-    expect(screen.queryByRole("button", { name: "Örnek bir not bırak" })).toBeNull();
+    expect(screen.getByRole("status").textContent).not.toContain("Pro");
+    expect(screen.getByRole("button", { name: "Örnek bir not bırak" })).toBeTruthy();
   });
 });
