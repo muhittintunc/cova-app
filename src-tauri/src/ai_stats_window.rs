@@ -6,7 +6,6 @@
 //! kapanınca yok edilir.
 
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_window_state::{StateFlags, WindowExt};
 
 use crate::error::CmdResult;
 use crate::state::AppState;
@@ -33,9 +32,9 @@ pub fn open(app: &AppHandle) -> CmdResult<()> {
         .center()
         .visible(false)
         .build()?;
-    if let Err(e) = win.restore_state(StateFlags::POSITION | StateFlags::SIZE) {
-        tracing::debug!("AI paneli penceresinin konumu geri yüklenemedi: {e}");
-    }
+    // Konum ve boyutu window-state eklentisi pencere oluşurken kendisi geri yükler;
+    // ikinci bir restore_state, eklentinin kilidinde ana iş parçacığıyla
+    // karşılıklı kilitlenmeye (donma) yol açıyordu.
     win.show()?;
     win.set_focus()?;
     Ok(())
