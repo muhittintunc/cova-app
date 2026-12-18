@@ -121,6 +121,26 @@ pub(crate) fn set_island_visible(app: &AppHandle, visible: bool) {
     }
 }
 
+/// Bir pencereyi (Ayarlar, Odak Stüdyosu, AI paneli) ana iş parçacığının dışından açar.
+///
+/// Windows'ta `WebviewWindowBuilder::build`, senkron bir komuttan ya da olay
+/// işleyicisinden (tepsi menüsü, global kısayol) çağrılırsa WebView2 oluşturulurken
+/// iç içe bir mesaj döngüsü pompalanır; o sırada başka bir pencerenin yok edilme
+/// mesajı işlenirse kilit aynı iş parçacığında ikinci kez istenir ve uygulama
+/// tamamen donar (wry#583; sahada görülen "yanıt vermiyor" hatası). Async görevden
+/// çağrılınca oluşturma ana iş parçacığına güvenle iletilir.
+pub(crate) fn open_window_async<F>(app: &AppHandle, what: &'static str, open: F)
+where
+    F: FnOnce(&AppHandle) -> CmdResult<()> + Send + 'static,
+{
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = open(&app) {
+            tracing::warn!("{what} açılamadı: {e}");
+        }
+    });
+}
+
 pub(crate) fn toggle_island(app: &AppHandle) {
     let visible = app.state::<AppState>().is_visible();
     set_island_visible(app, !visible);
@@ -396,6 +416,8 @@ pub fn run() {
             productivity::clipboard_copy_transformed,
             productivity::clipboard_search_focus,
             productivity::clipboard_search_blur,
+            productivity::assistant_input_focus,
+            productivity::assistant_input_blur,
             productivity::scratchpad_load,
             productivity::scratchpad_save,
             productivity::scratchpad_open,

@@ -1,5 +1,6 @@
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -7,6 +8,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowThreadProcessId, IsIconic, IsWindow, SW_RESTORE, SetForegroundWindow,
     SetWindowLongPtrW, ShowWindow, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
 
 use crate::error::PlatformError;
 use crate::traits::WindowShell;
@@ -40,6 +42,31 @@ fn update_ex_style(w: RawWindow, set: isize, clear: isize) -> Result<(), Platfor
 }
 
 impl WindowShell for Win32WindowShell {
+    fn pointer_in_window(&self, window: RawWindow) -> Option<(f64, f64)> {
+        let h = hwnd(window);
+        if h.0.is_null() {
+            return None;
+        }
+        let mut cursor = POINT::default();
+        let mut rect = RECT::default();
+        // SAFETY: Yalnızca okuma yapan, her iş parçacığından çağrılabilen Win32
+        // fonksiyonları; çıktılar yerel değişkenlere yazılır. Süreç monitör başına
+        // DPI farkındadır, bu yüzden üçü de fiziksel piksel/aynı ölçekte döner.
+        let dpi = unsafe {
+            GetCursorPos(&raw mut cursor).ok()?;
+            GetWindowRect(h, &raw mut rect).ok()?;
+            GetDpiForWindow(h)
+        };
+        if dpi == 0 {
+            return None;
+        }
+        let scale = f64::from(dpi) / 96.0;
+        Some((
+            f64::from(cursor.x - rect.left) / scale,
+            f64::from(cursor.y - rect.top) / scale,
+        ))
+    }
+
     fn primary_button_down(&self) -> bool {
         // SAFETY: GetAsyncKeyState yan etkisizdir; en yüksek bit tuşun basılı olduğunu söyler.
         let state = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) };

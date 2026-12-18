@@ -32,6 +32,7 @@
     "screenshot_demo": "Ekran görüntüsü"
   },
   "tabs": {
+    "assistant": "Asistan",
     "media": "Medya",
     "ai": "AI",
     "system": "Sistem",
@@ -644,5 +645,29 @@
     "empty": "Henüz Claude Code geçmişi yok",
     "emptyHint": "Claude Code oturumları .claude/projects altında birikince burada görünür.",
     "footnote": "{{since}} tarihinden beri {{files}} oturum dosyası okundu. Maliyet API liste fiyatlarıyla tahmindir; abonelik ücretini göstermez."
+  },
+  "assistant": {
+    "greetNight": "İyi geceler",
+    "greetMorning": "Günaydın",
+    "greetAfternoon": "İyi günler",
+    "greetEvening": "İyi akşamlar",
+    "note": "Hızlı not",
+    "clipboard": "Pano",
+    "focusStart": "Odak 25 dk",
+    "focusPause": "Duraklat",
+    "focusResume": "Sürdür",
+    "focusStudio": "Odak Stüdyosu",
+    "aiStats": "AI kullanımı",
+    "settings": "Ayarlar",
+    "focusLeft": "Odak: {{time}} kaldı",
+    "breakLeft": "Mola: {{time}} kaldı",
+    "focusToday": "Bugün {{minutes}} dk odaklandın",
+    "focusNone": "Bugün henüz odak yok",
+    "todoTitle": "Bugün yapılacaklar",
+    "todoOpen": "{{count}} açık",
+    "todoPlaceholder": "Yapılacak ekle…",
+    "todoAdd": "Ekle",
+    "todoRemove": "Sil",
+    "todoEmpty": "Liste boş. Aklındakini yaz, Enter'a bas."
   }
 }

@@ -40,10 +40,11 @@ export interface Shape {
 }
 
 export const SHAPES: Record<IslandMode, Shape> = {
-  // Bekleme: 64×16 px'lik yarım elips kabartı; çizgiden bakan iki göz.
-  idle: { width: 64, height: 16, arch: { rx: 32, ry: 16 }, base: 0 },
-  // Compact: ultra kompakt; ortada gözler, iki yanda en fazla birer kısa bilgi.
-  compact: { width: 200, height: 26, arch: { rx: 40, ry: 26 }, base: 2 },
+  // Bekleme: 56×28 px'lik tam yarım daire "mağara ağzı"; içinden bakan iki göz.
+  // Yarı genişlik `cova-core/src/dock.rs::IDLE_HALF_WIDTH` ile aynıdır.
+  idle: { width: 56, height: 28, arch: { rx: 28, ry: 28 }, base: 0 },
+  // Compact: dar kubbe; ortada gözler, iki yanda gözlere yaslanan birer kısa bilgi.
+  compact: { width: 160, height: 30, arch: { rx: 64, ry: 30 }, base: 2 },
   expanded: { width: 560, height: 268, arch: { rx: 44, ry: 44 }, base: 4 },
 };
 
@@ -55,13 +56,18 @@ export const NOTIFICATION_SHAPE: Shape = {
   base: 3,
 };
 
-/** Otomatik gizleme: boştayken ada ince bir ışık çizgisine iner. */
+/**
+ * Otomatik gizleme: boştayken ada düz bir çizgi yerine kenarda parlayan minik bir
+ * yarım ay (mağara ağzı) olarak kalır. Yüksekliği 8 px'in altındadır ("line").
+ */
 export const LINE_SHAPE: Shape = {
-  width: 64,
-  height: 4,
-  arch: { rx: 2, ry: 2 },
-  base: 2,
+  width: 30,
+  height: 7,
+  arch: { rx: 15, ry: 7 },
+  base: 0,
 };
+/** Minik ağız küçük olduğundan imleçle yakalanabilen en dar genişlik. */
+export const LINE_HIT_WIDTH = 56;
 
 /** Büyürken biraz esnek, küçülürken daha sıkı yay. */
 export const SPRING_GROW: Transition = {
@@ -164,17 +170,21 @@ export function hitRegion(
 ) {
   const s = clampScale(scale);
   const box = islandBox(shape, placement, s);
-  let { y, height } = box;
+  let { x, y, width, height } = box;
   if (height < LINE_HIT_HEIGHT) {
     const grow = LINE_HIT_HEIGHT - height;
     height = LINE_HIT_HEIGHT;
     if (placement.edge === "top") y = Math.max(0, y - grow / 2);
     else y -= grow;
+    if (width < LINE_HIT_WIDTH) {
+      x -= (LINE_HIT_WIDTH - width) / 2;
+      width = LINE_HIT_WIDTH;
+    }
   }
   return {
-    x: box.x * s,
+    x: x * s,
     y: y * s,
-    width: box.width * s,
+    width: width * s,
     height: height * s,
   };
 }

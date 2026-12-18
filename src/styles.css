@@ -206,18 +206,15 @@ body,
   }
 }
 
-/* Otomatik gizleme: ada ince bir ışık çizgisine iner. */
+/* Otomatik gizleme: ada kenarda hafifçe parlayan minik bir yarım aya (mağara
+   ağzı) iner; düz bir çizgi değildir. */
 .island-surface.cave[data-shape="line"] {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--cave-glow) 30%,
-    var(--cave-glow) 70%,
-    transparent
-  );
+  background: #040406;
   border-color: transparent;
-  box-shadow: 0 0 10px color-mix(in oklab, var(--cave-glow) 70%, transparent);
-  opacity: 0.85;
+  box-shadow:
+    0 0 8px color-mix(in oklab, var(--cave-glow) 55%, transparent),
+    inset 0 0 4px color-mix(in oklab, var(--cave-glow) 60%, transparent);
+  opacity: 0.9;
 }
 
 .island-surface.cave[data-shape="line"] .cave-glow {

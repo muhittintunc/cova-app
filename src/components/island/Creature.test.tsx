@@ -138,7 +138,7 @@ describe("göz kırpma ve bakış", () => {
     const eyes = screen.getByTestId("creature-eyes");
     expect(eyes.dataset.gaze).toBe("2,-1");
     const pupil = eyes.querySelector(".creature-pupil") as SVGElement;
-    expect(pupil.style.transform).toBe("translate(1.6px, -0.55px)");
+    expect(pupil.style.transform).toBe("translate(2.2px, -0.8px)");
   });
 });
 

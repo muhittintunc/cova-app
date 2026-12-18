@@ -71,12 +71,16 @@ export function useBlink(enabled: boolean): boolean {
   return closed;
 }
 
-// Çizim alanı: 44×16 birim. Gözler alt kenarda (çizgiden bakar).
-const VIEW_W = 44;
-const VIEW_H = 16;
-const EYE_DX = 6;
-const PUPIL_SHIFT_X = 0.8;
-const PUPIL_SHIFT_Y = 0.55;
+// Çizim alanı: 36×20 birim. 18 Aralık 2026: gözler ~%35 büyütüldü ve yarım daire
+// mağara ağzının ortasına oturacak biçimde yerleştirildi.
+const VIEW_W = 36;
+const VIEW_H = 20;
+const EYE_DX = 7.5;
+const EYE_RX = 3.6;
+const EYE_RY = 4.4;
+const PUPIL_R = 1.6;
+const PUPIL_SHIFT_X = 1.1;
+const PUPIL_SHIFT_Y = 0.8;
 
 /** Odak halkası: gözlerin çevresinde yuvarlak köşeli ince bir çizgi. */
 function FocusRing({ focus, eyeY }: { focus: FocusState; eyeY: number }) {
@@ -87,7 +91,7 @@ function FocusRing({ focus, eyeY }: { focus: FocusState; eyeY: number }) {
     : focus.phase === "break"
       ? "#2dd4bf"
       : "var(--accent, #8b7bff)";
-  const box = { x: 9, y: eyeY - 5.5, width: 26, height: 11, rx: 5.5 };
+  const box = { x: 3, y: eyeY - 6.5, width: 30, height: 13, rx: 6.5 };
   return (
     <g
       data-testid="focus-ring"
@@ -137,7 +141,7 @@ export function CreatureEyes({
   const tone = eyeTone(alert, playing);
   const color = EYE_COLOR[tone];
   const bottom = edge === "bottom";
-  const eyeY = bottom ? 9.5 : 6.5;
+  const eyeY = bottom ? 11 : 9;
   const gx = (gaze?.x ?? 0) * PUPIL_SHIFT_X;
   const gy = (gaze?.y ?? 0) * PUPIL_SHIFT_Y;
   const cx = VIEW_W / 2;
@@ -168,12 +172,12 @@ export function CreatureEyes({
             transform: blink ? "scaleY(0.12)" : undefined,
           }}
         >
-          <ellipse cx={cx + dx} cy={eyeY} rx={2.7} ry={3.3} fill={color} />
+          <ellipse cx={cx + dx} cy={eyeY} rx={EYE_RX} ry={EYE_RY} fill={color} />
           <circle
             className="creature-pupil"
             cx={cx + dx}
             cy={eyeY}
-            r={1.15}
+            r={PUPIL_R}
             fill="#0b0b10"
             style={{ transform: `translate(${String(gx)}px, ${String(gy)}px)` }}
           />
@@ -182,8 +186,8 @@ export function CreatureEyes({
       {privacy.mic && (
         <circle
           data-testid="creature-mic"
-          cx={cx + EYE_DX + 7}
-          cy={eyeY - 3.5}
+          cx={cx + EYE_DX + 6.5}
+          cy={eyeY - 4.5}
           r={1.4}
           fill="#ef4444"
         >
@@ -193,8 +197,8 @@ export function CreatureEyes({
       {privacy.camera && (
         <circle
           data-testid="creature-camera"
-          cx={cx - EYE_DX - 7}
-          cy={eyeY - 3.5}
+          cx={cx - EYE_DX - 6.5}
+          cy={eyeY - 4.5}
           r={1.4}
           fill="#22c55e"
         >

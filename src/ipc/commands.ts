@@ -154,6 +154,9 @@ export const commands = {
     call<null>("clipboard_copy_transformed", { id, transform, paste }),
   clipboardSearchFocus: () => call<null>("clipboard_search_focus"),
   clipboardSearchBlur: () => call<null>("clipboard_search_blur"),
+  /** Asistan panelindeki yapılacaklar kutusu için klavye odağı. */
+  assistantInputFocus: () => call<null>("assistant_input_focus"),
+  assistantInputBlur: () => call<null>("assistant_input_blur"),
 
   // Faz 4: Hızlı Not (§7.6)
   scratchpadLoad: () => call<string>("scratchpad_load"),

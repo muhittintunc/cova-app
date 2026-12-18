@@ -75,9 +75,9 @@ describe("IslandApp", () => {
     expect(screen.getByTestId("island").dataset.mode).toBe("compact");
     await waitFor(() => {
       const last = fake.called("island_set_hit_region").at(-1);
-      // Alt kenar, ortada: 200×26 ultra kompakt kabartı tabana oturur.
+      // Alt kenar, ortada: 160×30 dar kompakt kubbe tabana oturur.
       expect(last?.args).toEqual({
-        rect: { x: 280, y: 394, width: 200, height: 26 },
+        rect: { x: 300, y: 390, width: 160, height: 30 },
       });
     });
   });
@@ -95,6 +95,9 @@ describe("IslandApp", () => {
     await waitFor(() => {
       expect(screen.getByTestId("island").dataset.mode).toBe("expanded");
     });
+    // Ada önce Asistan sekmesiyle açılır.
+    expect(screen.getByTestId("assistant-panel")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Medya" }));
     expect(screen.getByText("Gece Yarısı Kodu")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Duraklat" }));
@@ -241,10 +244,10 @@ describe("IslandApp", () => {
     await waitFor(() => {
       const last = fake.called("island_set_hit_region").at(-1);
       const r = last?.args?.rect as Record<string, number>;
-      expect(r.x).toBeCloseTo((912 - 64 * 1.2) / 2);
-      expect(r.y).toBeCloseTo(504 - 16 * 1.2);
-      expect(r.width).toBeCloseTo(64 * 1.2);
-      expect(r.height).toBeCloseTo(16 * 1.2);
+      expect(r.x).toBeCloseTo((912 - 56 * 1.2) / 2);
+      expect(r.y).toBeCloseTo(504 - 28 * 1.2);
+      expect(r.width).toBeCloseTo(56 * 1.2);
+      expect(r.height).toBeCloseTo(28 * 1.2);
     });
   });
   it("ai://alert gelince kenar ışığı amber, %95 üstünde nefes alan kırmızı olur", async () => {
@@ -309,7 +312,7 @@ describe("IslandApp", () => {
     await waitFor(() => {
       const last = fake.called("island_set_hit_region").at(-1);
       expect(last?.args).toEqual({
-        rect: { x: 120 - 32, y: 8, width: 64, height: 16 },
+        rect: { x: 120 - 28, y: 8, width: 56, height: 28 },
       });
     });
   });

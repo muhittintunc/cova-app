@@ -6,6 +6,7 @@ import type { ShelfItem } from "../ipc/bindings/ShelfItem";
 import type { SkipReason } from "../ipc/bindings/SkipReason";
 
 export type ExpandedTab =
+  | "assistant"
   | "media"
   | "ai"
   | "system"
@@ -62,7 +63,8 @@ export const initialProductivity: ProductivityState = {
   focus: idleFocus,
   scratchpadOpen: false,
   shortcut: null,
-  tab: "media",
+  // Ada açılınca önce günün özeti (Asistan) görünür.
+  tab: "assistant",
   clipSearchRequest: 0,
 };
 
