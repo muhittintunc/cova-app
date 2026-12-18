@@ -14,6 +14,7 @@ pub mod error;
 pub mod focus;
 pub mod mock;
 mod native_logic;
+pub mod polar;
 pub mod processes;
 pub mod runtime;
 pub mod telemetry;

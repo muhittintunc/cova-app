@@ -41,8 +41,14 @@ ed25519-dalek.workspace = true
 drag = "2.1"
 
 [features]
-# Satışa çıkan sürümde Ayarlar > Lisans'taki tek tık kilit açmayı gizler (ARCHITECTURE.md §12.4).
+# Adım 3/3 (ARCHITECTURE.md §30.1): satış paketleri için güvenli varsayılan.
+# Sürüm derlemesinde Ayarlar > Lisans'taki tek tık kilit açma (Dev Unlock) GİZLİDİR.
+# Hata ayıklama derlemelerinde (`npm run tauri dev`) her zaman görünür.
+default = ["hide-dev-unlock"]
 hide-dev-unlock = []
+# Yalnızca kişisel test paketi için açıkça istenir (ci.yml > cova-windows-test):
+# `npx tauri build --features dev-unlock`. `hide-dev-unlock`'u geçersiz kılar.
+dev-unlock = []
 
 [lints]
 workspace = true

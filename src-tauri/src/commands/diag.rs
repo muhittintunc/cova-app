@@ -65,22 +65,14 @@ pub fn diag_export_bundle(app: AppHandle, state: State<'_, AppState>) -> CmdResu
     Ok(path.display().to_string())
 }
 
-/// Geri bildirim sayfasını varsayılan tarayıcıda açar. Adrese yalnızca sürüm
-/// ve işletim sistemi eklenir; ayar veya günlük gönderilmez.
+/// Derlemede ayarlanmış destek adresini (`COVA_SUPPORT_URL`) açar. `mailto:`
+/// ise konu ve gövdeye yalnızca sürüm ve işletim sistemi eklenir; ayar veya
+/// günlük gönderilmez. Adres ayarlanmamışsa hiçbir yere gidilmez.
 #[tauri::command]
 pub fn diag_open_feedback(state: State<'_, AppState>) -> CmdResult<()> {
-    let url = cova_core::diag::feedback_url(env!("CARGO_PKG_VERSION"), &os_label(&state));
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("explorer.exe")
-            .arg(url)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| CommandError::Invalid(format!("tarayıcı açılamadı: {e}")))
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = url;
-        Err(cova_platform::PlatformError::Unsupported("yalnızca Windows'ta").into())
-    }
+    let support =
+        crate::links::support_url().ok_or(CommandError::License("support_link_missing"))?;
+    let target =
+        cova_core::links::feedback_target(&support, env!("CARGO_PKG_VERSION"), &os_label(&state));
+    crate::links::open(&target)
 }

@@ -21,10 +21,6 @@ pub const BUNDLE_LOG_DAYS: u64 = 3;
 /// Paket başına günlük baytı üst sınırı (en yeni parçalardan geriye doğru).
 pub const BUNDLE_LOG_MAX_BYTES: usize = 8 * 1024 * 1024;
 
-/// Geri bildirim sayfası. Depo gizli olduğu için yalnızca depo sahibi açabilir;
-/// satıştan önce herkese açık bir destek adresiyle değiştirilmelidir.
-pub const FEEDBACK_URL: &str = "https://github.com/muhittintunc/cova-app/issues/new";
-
 /// UTC gün numarası (1970-01-01 = 0).
 #[must_use]
 pub fn utc_day(unix_secs: u64) -> u64 {
@@ -119,21 +115,6 @@ pub fn percent_encode(s: &str) -> String {
     out
 }
 
-/// Geri bildirim sayfasının adresi: başlık ve gövde yalnızca sürümü ve işletim
-/// sistemini içerir; kişisel bilgi yoktur. Paket kullanıcı tarafından eklenir.
-#[must_use]
-pub fn feedback_url(version: &str, os: &str) -> String {
-    let title = format!("Cova {version}: ");
-    let body = format!(
-        "**Ne oldu?**\n\n\n**Ne bekliyordun?**\n\n\n**Adımlar**\n1. \n\n---\nSürüm: {version}\nSistem: {os}\n\nTanılama paketini (Ayarlar > Hakkında) buraya sürükleyebilirsin.\n"
-    );
-    format!(
-        "{FEEDBACK_URL}?title={}&body={}",
-        percent_encode(&title),
-        percent_encode(&body)
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,13 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn feedback_url_is_fixed_and_encoded() {
-        let url = feedback_url("0.1.0", "Windows 11 & co");
-        assert!(url.starts_with(
-            "https://github.com/muhittintunc/cova-app/issues/new?title=Cova%200.1.0%3A%20&body="
-        ));
-        assert!(url.contains("Windows%2011%20%26%20co"));
-        assert!(!url.contains(' '));
-        assert_eq!(percent_encode("a b/ğ"), "a%20b%2F%C4%9F");
+    fn percent_encoding_is_strict() {
+        assert_eq!(percent_encode("a b/ğ&"), "a%20b%2F%C4%9F%26");
     }
 }

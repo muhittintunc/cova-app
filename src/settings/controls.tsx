@@ -3,6 +3,7 @@ import { Lock } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Feature } from "../ipc/bindings/Feature";
+import { commands } from "../ipc/commands";
 import { useStudio } from "./store";
 
 export function useFeature(feature: Feature): boolean {
@@ -40,12 +41,17 @@ export function ProBadge() {
 export function UpgradeButton({ testId }: { testId?: string }) {
   const { t } = useTranslation();
   const navigate = useStudio((s) => s.navigate);
+  const attempt = useStudio((s) => s.attempt);
+  const purchaseLink = useStudio((s) => s.license?.purchaseLink ?? false);
   return (
     <button
       type="button"
       data-testid={testId ?? "upgrade-pro"}
       onClick={(e) => {
         e.stopPropagation();
+        // Satın alma sayfası derlemede verildiyse açılır; anahtar alanı için
+        // Lisans ekranına da gidilir.
+        if (purchaseLink) void attempt(commands.licenseOpenPurchase());
         navigate("license");
       }}
       className="bg-accent rounded-full px-2.5 py-1 text-[11px] font-semibold text-black"

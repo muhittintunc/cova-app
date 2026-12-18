@@ -198,6 +198,14 @@ pub struct LicenseView {
     pub trial_days_left: Option<u32>,
     pub free_shelf_limit: u32,
     pub free_clipboard_limit: u32,
+    /// Adım 3/3: bu derlemede satın alınan lisans (Polar) etkinleştirilebilir mi.
+    pub purchase_configured: bool,
+    /// Bu bilgisayarda etkin satın alınmış lisansın durumu.
+    pub purchase: Option<crate::polar::PurchaseView>,
+    /// `COVA_PURCHASE_URL` derlemede verildi mi ("Pro'ya Geç" satın alma sayfasını açar).
+    pub purchase_link: bool,
+    /// `COVA_SUPPORT_URL` derlemede verildi mi.
+    pub support_link: bool,
 }
 
 /// Denemenin bitişi.
@@ -340,17 +348,28 @@ pub fn parse_verifying_key(hex: &str) -> Option<VerifyingKey> {
     VerifyingKey::from_bytes(&bytes).ok()
 }
 
-/// Yetkiyi hesaplar. Öncelik: Dev Unlock > geçerli geliştirici anahtarı >
-/// süren deneme > ücretsiz.
+/// Satın alınmış (Polar) lisanstan gelen yetki. `valid_until` anahtarın kendi
+/// bitişidir; çevrimdışı tolerans ayrıca `polar::PolarRecord::entitles` ile denetlenir.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PurchaseClaims {
+    pub valid_until: Option<u64>,
+}
+
+/// Yetkiyi hesaplar. Öncelik: Dev Unlock > satın alınmış lisans > geçerli
+/// geliştirici anahtarı > süren deneme > ücretsiz.
 #[must_use]
 pub fn resolve(
     dev_unlock_allowed: bool,
     dev_unlock: bool,
+    purchased: Option<PurchaseClaims>,
     key: Option<&DevKeyClaims>,
     trial: Option<TrialClock>,
 ) -> Entitlements {
     if dev_unlock_allowed && dev_unlock {
         return Entitlements::pro(LicenseSource::DevUnlock, None, None);
+    }
+    if let Some(p) = purchased {
+        return Entitlements::pro(LicenseSource::Purchased, None, p.valid_until);
     }
     if let Some(c) = key {
         return Entitlements::pro(LicenseSource::DevKey, Some(c.holder.clone()), c.expires_at);
@@ -519,6 +538,34 @@ mod tests {
     }
 
     #[test]
+    fn purchased_licence_beats_trial_and_dev_key_but_not_dev_unlock() {
+        let p = Some(PurchaseClaims {
+            valid_until: Some(9),
+        });
+        let c = DevKeyClaims {
+            holder: "x".into(),
+            expires_at: None,
+        };
+        let e = resolve(
+            false,
+            false,
+            p,
+            Some(&c),
+            Some(TrialClock {
+                started_at: 1,
+                now_s: 2,
+            }),
+        );
+        assert_eq!(e.source, LicenseSource::Purchased);
+        assert_eq!(e.valid_until, Some(9));
+        assert_eq!(e.tier, Tier::Pro);
+        assert_eq!(
+            resolve(true, true, p, None, None).source,
+            LicenseSource::DevUnlock
+        );
+    }
+
+    #[test]
     fn valid_key_without_expiry() {
         let key = sign(&dev_key_payload("Muhittin", None));
         let c = verify_dev_key(&key, &vk(), 1_000).unwrap();
@@ -597,15 +644,15 @@ mod tests {
             expires_at: Some(9),
         };
         assert_eq!(
-            resolve(true, true, Some(&c), None).source,
+            resolve(true, true, None, Some(&c), None).source,
             LicenseSource::DevUnlock
         );
         assert_eq!(
-            resolve(false, true, Some(&c), None).source,
+            resolve(false, true, None, Some(&c), None).source,
             LicenseSource::DevKey
         );
-        assert_eq!(resolve(false, true, None, None), Entitlements::free());
-        let pro = resolve(true, true, None, None);
+        assert_eq!(resolve(false, true, None, None, None), Entitlements::free());
+        let pro = resolve(true, true, None, None, None);
         assert!(Feature::ALL.iter().all(|f| pro.has(*f)));
         let free = Entitlements::free();
         assert!(free.has(Feature::DropShelf) && free.has(Feature::ClipboardHistory));
@@ -625,12 +672,12 @@ mod tests {
                 now_s,
             })
         };
-        let e = resolve(false, false, None, t(1_000 + day));
+        let e = resolve(false, false, None, None, t(1_000 + day));
         assert_eq!(e.source, LicenseSource::Trial);
         assert_eq!(e.valid_until, Some(1_000 + TRIAL_SECS));
         assert!(Feature::ALL.iter().all(|f| e.has(*f)));
         assert_eq!(
-            resolve(false, false, None, t(1_000 + TRIAL_SECS)),
+            resolve(false, false, None, None, t(1_000 + TRIAL_SECS)),
             Entitlements::free()
         );
         // Anahtar ve Dev Unlock denemenin önündedir.
@@ -639,11 +686,11 @@ mod tests {
             expires_at: None,
         };
         assert_eq!(
-            resolve(false, false, Some(&c), t(1_000)).source,
+            resolve(false, false, None, Some(&c), t(1_000)).source,
             LicenseSource::DevKey
         );
         assert_eq!(
-            resolve(true, true, None, t(1_000)).source,
+            resolve(true, true, None, None, t(1_000)).source,
             LicenseSource::DevUnlock
         );
     }
@@ -671,7 +718,7 @@ mod tests {
         assert!(!theme_allowed(ThemeId::FrostedGlass, &free));
         assert!(theme_allowed(
             ThemeId::FrostedGlass,
-            &resolve(true, true, None, None)
+            &resolve(true, true, None, None, None)
         ));
     }
 
@@ -715,7 +762,7 @@ mod tests {
         s.appearance.theme = ThemeId::FrostedGlass;
         s.bridge.enabled = true;
         let before = s.clone();
-        assert!(enforce(&mut s, &resolve(true, true, None, None)).is_empty());
+        assert!(enforce(&mut s, &resolve(true, true, None, None, None)).is_empty());
         assert_eq!(s, before);
     }
 
@@ -735,7 +782,7 @@ mod tests {
         assert!(!remember_auto_locked(&mut s, &hit), "tekrar eklenmez");
         // Yetki yokken geri açılmaz.
         assert!(!restore_auto_locked(&mut s, &none));
-        let pro = resolve(true, true, None, None);
+        let pro = resolve(true, true, None, None, None);
         assert!(restore_auto_locked(&mut s, &pro));
         assert!(s.clipboard.enabled);
         assert!(s.license.auto_locked.is_empty());
@@ -754,7 +801,7 @@ mod tests {
         s.clipboard.enabled = false; // kullanıcı Pro'dayken kendisi kapattı
         assert!(!restore_auto_locked(
             &mut s,
-            &resolve(true, true, None, None)
+            &resolve(true, true, None, None, None)
         ));
         assert!(!s.clipboard.enabled);
         // Köprü gibi port açan özellikler hiçbir zaman otomatik geri açılmaz.

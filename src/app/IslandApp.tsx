@@ -2,7 +2,7 @@ import { MotionConfig } from "motion/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IslandShell } from "../components/island/IslandShell";
-import { setLanguage } from "../i18n";
+import { i18n, setLanguage } from "../i18n";
 import { insideTauri } from "../ipc/transport";
 import { useDataStore } from "../stores/data";
 import { applyTheme } from "../theme/themes";
@@ -40,14 +40,16 @@ export function IslandApp({ requireTauri = true }: { requireTauri?: boolean }) {
       .catch((e: unknown) => {
         setBoot({
           state: "failed",
-          message: t("errors.startup", { message: String(e) }),
+          message: i18n.t("errors.startup", { message: String(e) }),
         });
       });
     return () => {
       cancelled = true;
       stop?.();
     };
-  }, [desktopOnly, t]);
+    // `t` bilerek bağımlılıkta yok: dil değişince köprü yeniden kurulursa
+    // arada gelen olaylar kaybolur ve eski anlık görüntü yenisinin üzerine yazılır.
+  }, [desktopOnly]);
 
   const theme = settings?.appearance.theme ?? "obsidian_dark";
   const reduced = settings?.general.reducedMotion ?? false;

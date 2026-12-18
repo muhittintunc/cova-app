@@ -1,7 +1,7 @@
 /**
- * Lisans (§12.4, Karar K10). Satın alma düğmesi yoktur. Geliştirici kilidi onay
- * penceresiyle açılır; anahtar yalnızca Rust'a gider ve kasada saklanır, arayüz
- * yalnızca son 4 karakterini görür.
+ * Lisans (§12.4, Karar K10, §30.3). Satın alınan anahtar Polar'da bu bilgisayar
+ * için etkinleştirilir; geliştirici kilidi onay penceresiyle açılır. Anahtar
+ * yalnızca Rust'a gider ve kasada saklanır, arayüz yalnızca son 4 karakterini görür.
  */
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,6 +27,15 @@ export const confirmDialog = {
   ask: (message: string): boolean => window.confirm(message),
 };
 
+/** Lisansı bu bilgisayardan onayla kaldırır. Başarılıysa `true`. */
+export async function deactivateDevice(message: string) {
+  if (!confirmDialog.ask(message)) return false;
+  const st = useStudio.getState();
+  const view = await st.attempt(commands.licenseDeactivateDevice());
+  if (view) st.set({ license: view });
+  return view !== undefined;
+}
+
 /** Geliştirici kilidini onayla açar, onaysız kapatır. Başarılıysa `true`. */
 export async function toggleDevUnlock(on: boolean, message: string) {
   if (on && !confirmDialog.ask(message)) return false;
@@ -47,6 +56,10 @@ export function LicenseSection() {
   const keyInput = useRef<HTMLInputElement>(null);
   if (!lic) return null;
   const e = lic.entitlements;
+  const day = (s: number) =>
+    new Date(s * 1000).toLocaleDateString(locale(lang));
+  const purchase = lic.purchase;
+  const canEnterKey = lic.devKeySupported || lic.purchaseConfigured;
 
   const activate = async () => {
     const view = await attempt(commands.licenseActivate(key.trim()));
@@ -105,7 +118,11 @@ export function LicenseSection() {
             <button
               type="button"
               data-testid="upgrade-license"
-              onClick={() => keyInput.current?.focus()}
+              onClick={() => {
+                if (lic.purchaseLink)
+                  void attempt(commands.licenseOpenPurchase());
+                keyInput.current?.focus();
+              }}
               className="bg-accent rounded-full px-3 py-1 text-xs font-semibold text-black"
             >
               {t("license.upgrade")}
@@ -130,16 +147,61 @@ export function LicenseSection() {
         </ul>
       </div>
 
+      {purchase !== null && (
+        <div
+          data-testid="purchase-device"
+          className="studio-card mb-4 rounded-xl p-4"
+        >
+          <p className="text-sm font-semibold">{t("license.device.title")}</p>
+          <ul className="mt-2 space-y-0.5 text-sm text-white/70">
+            <li data-testid="device-limit">
+              {purchase.deviceLimit !== null
+                ? t("license.device.limit", { count: purchase.deviceLimit })
+                : t("license.device.limitUnknown")}
+            </li>
+            <li>
+              {t("license.device.checked", { date: day(purchase.validatedAt) })}
+            </li>
+            <li>
+              {t("license.device.offlineUntil", {
+                date: day(purchase.offlineUntil),
+              })}
+            </li>
+          </ul>
+          <p className="mt-2 text-xs text-white/55">
+            {t("license.device.deactivateHint")}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              onClick={() => {
+                void attempt(commands.licenseRevalidate()).then((v) => {
+                  if (v) set({ license: v });
+                });
+              }}
+            >
+              {t("license.device.revalidate")}
+            </Button>
+            <Button
+              danger
+              onClick={() =>
+                void deactivateDevice(t("license.device.deactivateConfirm"))
+              }
+            >
+              {t("license.device.deactivate")}
+            </Button>
+          </div>
+        </div>
+      )}
+
       <Card>
         {lic.devUnlockAvailable && (
-          <Row
-            label={t("license.devUnlock")}
-            hint={t("license.devUnlockHint")}
-          >
+          <Row label={t("license.devUnlock")} hint={t("license.devUnlockHint")}>
             <Toggle
               label={t("license.devUnlock")}
               checked={devUnlock}
-              onChange={(on) => void toggleDevUnlock(on, t("license.devUnlockConfirm"))}
+              onChange={(on) =>
+                void toggleDevUnlock(on, t("license.devUnlockConfirm"))
+              }
             />
           </Row>
         )}
@@ -147,7 +209,7 @@ export function LicenseSection() {
           <label htmlFor="license-key" className="text-sm">
             {t("license.key")}
           </label>
-          {lic.keyHint !== null && (
+          {lic.keyHint !== null && purchase === null && (
             <div className="flex items-center justify-between gap-2 text-sm">
               <span>{t("license.keyStored", { hint: lic.keyHint })}</span>
               <Button
@@ -169,7 +231,7 @@ export function LicenseSection() {
               })}
             </p>
           )}
-          {lic.devKeySupported ? (
+          {canEnterKey ? (
             <form
               className="flex gap-2"
               onSubmit={(ev) => {
@@ -195,11 +257,20 @@ export function LicenseSection() {
               </Button>
             </form>
           ) : (
-            <p className="text-xs text-white/55">{t("license.noKeyVerifier")}</p>
+            <p className="text-xs text-white/55">
+              {t("license.noKeyVerifier")}
+            </p>
           )}
         </div>
       </Card>
-      <p className="mt-3 text-xs text-white/45">{t("license.purchaseLater")}</p>
+      {!lic.purchaseConfigured && (
+        <p
+          data-testid="purchase-not-configured"
+          className="mt-3 text-xs text-white/45"
+        >
+          {t("license.purchaseNotConfigured")}
+        </p>
+      )}
     </section>
   );
 }

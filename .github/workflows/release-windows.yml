@@ -7,15 +7,23 @@
 #   secrets.TAURI_SIGNING_PRIVATE_KEY (+ _PASSWORD): güncelleyici imzası (.sig dosyaları)
 #   vars.COVA_DEV_PUBKEY: COVA-DEV- anahtarlarını doğrulayan açık anahtar (gizli değil)
 #   vars.COVA_UPDATER_PUBKEY, vars.COVA_UPDATER_ENDPOINT: güncelleyici (K11)
+#   vars.COVA_SUPPORT_URL, vars.COVA_PURCHASE_URL: destek ve satın alma bağlantıları (§30.2)
+#   vars.COVA_POLAR_ORG_ID (+ isteğe bağlı COVA_POLAR_BENEFIT_ID, COVA_POLAR_SANDBOX=1):
+#     satın alınan lisansın Polar'da etkinleştirilmesi (§30.3). Gizli değildir.
+#
+# Dev Unlock (§30.1): src-tauri/Cargo.toml varsayılan olarak `hide-dev-unlock`
+# içerir, bu yüzden buradaki paketlerde tek tık kilit açma GİZLİDİR. Elle
+# çalıştırmada "Dev Unlock'u gizle" kutusu kaldırılırsa paket `dev-unlock` ile
+# derlenir; etiketle (v*) çalışan sürümde bu kutu yoktur ve kilit hep gizlidir.
 name: release-windows
 
 on:
   workflow_dispatch:
     inputs:
       hide_dev_unlock:
-        description: "Lisans ekranındaki tek tık geliştirici kilidini gizle"
+        description: "Lisans ekranındaki tek tık geliştirici kilidini gizle (satış için açık bırakın)"
         type: boolean
-        default: false
+        default: true
   push:
     tags: ["v*"]
 
@@ -37,6 +45,11 @@ jobs:
       contents: write
     env:
       COVA_DEV_PUBKEY: ${{ vars.COVA_DEV_PUBKEY }}
+      COVA_SUPPORT_URL: ${{ vars.COVA_SUPPORT_URL }}
+      COVA_PURCHASE_URL: ${{ vars.COVA_PURCHASE_URL }}
+      COVA_POLAR_ORG_ID: ${{ vars.COVA_POLAR_ORG_ID }}
+      COVA_POLAR_BENEFIT_ID: ${{ vars.COVA_POLAR_BENEFIT_ID }}
+      COVA_POLAR_SANDBOX: ${{ vars.COVA_POLAR_SANDBOX }}
       COVA_UPDATER_PUBKEY: ${{ vars.COVA_UPDATER_PUBKEY }}
       COVA_UPDATER_ENDPOINT: ${{ vars.COVA_UPDATER_ENDPOINT }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -56,8 +69,13 @@ jobs:
         shell: pwsh
         run: |
           $extra = @()
-          if ("${{ inputs.hide_dev_unlock }}" -eq "true") {
-            $extra += @("--features", "hide-dev-unlock")
+          # Varsayılan özellikler Dev Unlock'u gizler. Yalnızca elle çalıştırmada
+          # kutu bilerek kaldırılırsa açılır; etiket sürümünde girdi boştur.
+          if ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.hide_dev_unlock }}" -eq "false") {
+            $extra += @("--features", "dev-unlock")
+            Write-Host "::warning::Bu paket Dev Unlock AÇIK derleniyor; satışa çıkarmayın."
+          } else {
+            Write-Host "Dev Unlock: gizli (satış paketi)"
           }
           # İmza anahtarı yoksa güncelleyici dosyası üretme; yoksa tauri build hata verir.
           if ($env:TAURI_SIGNING_PRIVATE_KEY) {

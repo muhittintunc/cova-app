@@ -21,6 +21,19 @@ const LICENSE_ERRORS = [
   "expired",
   "no_verifier",
   "unsupported",
+  "not_configured",
+  "not_found",
+  "activation_limit",
+  "not_permitted",
+  "wrong_product",
+  "network",
+  "rate_limited",
+  "server",
+  "parse",
+  "purchase_inactive",
+  "offline_expired",
+  "support_link_missing",
+  "purchase_link_missing",
 ] as const;
 
 export type LicenseErrorKey = (typeof LICENSE_ERRORS)[number] | "unknown";
@@ -29,7 +42,9 @@ export type LicenseErrorKey = (typeof LICENSE_ERRORS)[number] | "unknown";
 export function lockedFeature(message: string): Feature | null {
   const m = /^pro_required:([a-z_]+)$/.exec(message.trim());
   const f = m?.[1];
-  return f && (FEATURES as readonly string[]).includes(f) ? (f as Feature) : null;
+  return f && (FEATURES as readonly string[]).includes(f)
+    ? (f as Feature)
+    : null;
 }
 
 export function licenseErrorKey(message: string): LicenseErrorKey | null {

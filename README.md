@@ -10,9 +10,11 @@ yukarı doğru açılır; görev çubuğu boyunca sola ve sağa kaydırılabilir
 Tauri v2 (Rust) + React 19 + TypeScript + Tailwind v4 + Framer Motion ile yazılmıştır.
 Tasarım kararlarının tamamı [`ARCHITECTURE.md`](ARCHITECTURE.md) içindedir.
 
-> **Durum:** Faz 5 + "kenardan bakan yaratık" tasarımı ve Odak Stüdyosu (v0.1.0). Kod Linux'ta mock platformla ve Windows CI'da
-> derlenip test edilmiştir. Gerçek bir Windows masaüstünde elle denenmemiştir;
-> kontrol listeleri `docs/` altındadır.
+> **Durum:** v0.1.0, satışa hazırlık sürümü (Adım 3/3). Kod Linux'ta mock
+> platformla ve Windows CI'da derlenip test edilmiştir. Gerçek bir Windows
+> masaüstünde elle denenmemiştir; kontrol listeleri `docs/` altındadır.
+> `PRIVACY.md` ve `EULA.md` **taslaktır**; satıştan önce hukuki olarak gözden
+> geçirilmelidir.
 
 ---
 
@@ -21,13 +23,15 @@ Tasarım kararlarının tamamı [`ARCHITECTURE.md`](ARCHITECTURE.md) içindedir.
 1. [Kurulum (kullanıcı)](#kurulum-kullanıcı)
 2. [Tarayıcı uzantısını yükleme](#tarayıcı-uzantısını-yükleme)
 3. [İlk açılış ve ayarlar](#ilk-açılış-ve-ayarlar)
-4. [Free ve Pro](#free-ve-pro)
-5. [Kaynaktan derleme](#kaynaktan-derleme)
-6. [Kalite kapıları](#kalite-kapıları)
-7. [Sürüm paketleri ve güncelleyici](#sürüm-paketleri-ve-güncelleyici)
-8. [Geliştirici anahtarları](#geliştirici-anahtarları)
-9. [Proje yapısı](#proje-yapısı)
-10. [Gizlilik](#gizlilik)
+4. [Global kısayollar](#global-kısayollar)
+5. [Free ve Pro](#free-ve-pro)
+6. [Sorun giderme ve geri bildirim](#sorun-giderme-ve-geri-bildirim)
+7. [Kaynaktan derleme](#kaynaktan-derleme)
+8. [Kalite kapıları](#kalite-kapıları)
+9. [Sürüm paketleri, satış ayarları ve güncelleyici](#sürüm-paketleri-satış-ayarları-ve-güncelleyici)
+10. [Geliştirici anahtarları](#geliştirici-anahtarları)
+11. [Proje yapısı](#proje-yapısı)
+12. [Gizlilik ve yasal belgeler](#gizlilik-ve-yasal-belgeler)
 
 ---
 
@@ -103,7 +107,18 @@ atlanabilir), son olarak tarayıcı köprüsünü anlatır. **Atla** her an çı
 
 Ayarlar Stüdyosu tepsideki Cova simgesinden (**Ayarlar…**) açılır. Bölümler:
 Genel, Görünüm, Modüller, AI ve köprü, Raf, Sistem, Tam ekran, Pano, Hızlı not,
-Lisans, Hakkında. Her değişiklik anında kaydedilir.
+Kısayollar, Lisans, Hakkında. Her değişiklik anında kaydedilir. Tepsi simgesine
+sol tıklamak adayı açar (ada kaybolursa güvenli kurtarma yolu).
+
+**Ayarlar > Genel > Yedekleme** ayarları JSON olarak dışa aktarır ve şema
+doğrulamasıyla geri yükler. Dışa aktarılan dosyada anahtar, belirteç, lisans ve
+pano içeriği yoktur.
+
+### Akıllı pano
+
+Son kopyalananlar (Free'de 5, Pro'da sınırsız) ve sabitlenenler. Üstteki arama
+kutusu anında süzer. Her öğede tek tıkla: **düz metin olarak kopyala**, **JSON
+biçimlendir**, **BÜYÜK/küçük harf**, **fazla boşlukları temizle**.
 
 ### Yaratık
 
@@ -143,13 +158,23 @@ Bırakılan konum `settings.json` içinde `general.horizontalOffset` (0 sol, 0,5
 kenarda eski "üst boşluk" ayarı geçerlidir. **Boştayken ince ışık çizgisine in**
 açıkken boştaki ada kenarda ince bir ışık çizgisine dönüşür.
 
-Varsayılan kısayollar:
+## Global kısayollar
+
+Cova arka planda çalışırken her uygulamada geçerlidir. Hepsi **Ayarlar >
+Kısayollar**'dan değiştirilebilir veya kapatılabilir; başka bir uygulamanın
+kullandığı tuş "Kaydedilemedi" diye işaretlenir.
 
 | Kısayol | İş |
 |---|---|
-| `Alt+Shift+N` | Hızlı notu aç/kapat (Ayarlar > Hızlı not'tan değişir) |
-| `Esc` | Açık paneli kapat |
+| `Alt+Shift+Space` | Adayı aç / kapat |
+| `Alt+Shift+V` | Akıllı Pano |
+| `Alt+Shift+N` | Hızlı Not |
+| `Alt+Shift+F` | Odak Stüdyosu |
+| `Alt+Shift+P` | Medya oynat / duraklat |
+| `Esc` | Açık paneli kapat (yalnızca ada açıkken) |
 | `Alt` + sürükle | Adayı kenar boyunca taşı |
+
+Pano veya not kapanınca klavye odağı önceki pencereye geri döner.
 
 ## Free ve Pro
 
@@ -164,19 +189,58 @@ görünür.
 | 2 tema (Obsidian Dark, Pure OLED) | Tüm temalar, monitör seçimi |
 | Yerel Claude CLI'dan tahmini kullanım, AI Kullanım Paneli | |
 
-Kilitli her özellik kartında **Pro'ya Geç** düğmesi Lisans sayfasına götürür.
+### Lisans (Polar)
 
-Satın alma henüz yok (Lemon Squeezy arayüzü hazır, bağlı değil). Kişisel ve
-geliştirme kullanımı için **Ayarlar > Lisans > Tüm Pro özellikleri aç
-(geliştirici)** tek tıkla tüm Pro özellikleri açar. Sürüm derlemesinde bu açıkken
-lisans ekranında "Owner/Dev" rozeti görünür. Satışa çıkacak derlemede bu düğme
-`--features hide-dev-unlock` ile gizlenir.
+Satın alınan anahtar **Ayarlar > Lisans > Lisans anahtarı** alanına girilir ve
+[Polar](https://polar.sh)'da bu bilgisayar için etkinleştirilir. Lisans başına
+cihaz sınırı Polar ürününde belirlenir (önerilen: 3) ve Lisans ekranında
+gösterilir. Polar etkin cihaz sayısını vermediği için ekran "x / 3 kullanımda"
+yerine yalnızca sınırı gösterir.
+
+- **Doğrulama:** etkinleştirmede ve sonra günde bir kez sessizce. İnternet yoksa
+  Pro, son başarılı doğrulamadan sonra **14 gün** açık kalır (ekranda tarih
+  görünür). **Şimdi doğrula** düğmesi hemen dener.
+- **Bu bilgisayardan lisansı kaldır:** etkinleştirmeyi Polar'da siler ve cihaz
+  hakkını boşaltır; anahtar başka bir bilgisayarda kullanılabilir. İnternet
+  yoksa hiçbir şey silinmez ve hata gösterilir.
+- Anahtar Windows Credential Manager'da saklanır; ayar dosyasına yalnızca son 4
+  karakteri yazılır. Polar'a anahtar, kuruluş kimliği ve "Cova · BİLGİSAYAR-ADI"
+  etiketi gönderilir; başka bir şey gönderilmez.
+
+Kilitli her özellik kartındaki **Pro'ya Geç** düğmesi, derlemede satın alma
+sayfası verildiyse onu tarayıcıda açar ve Lisans ekranına götürür; verilmediyse
+yalnızca Lisans ekranına götürür.
+
+### Geliştirici kilidi (Dev Unlock)
+
+**Ayarlar > Lisans > Tüm Pro özellikleri aç (geliştirici)** tek tıkla tüm Pro
+özellikleri açar. Görünürlüğü derlemeye bağlıdır:
+
+| Derleme | Dev Unlock |
+|---|---|
+| `npm run tauri dev` (hata ayıklama) | Görünür |
+| `release-windows.yml` satış paketleri (`cova-windows-installers`) | **Gizli** (varsayılan `hide-dev-unlock`) |
+| `ci.yml` kişisel test paketi (`cova-windows-test`) | Görünür (`--features dev-unlock`) |
+| Elle `npx tauri build` | Gizli; açmak için `--features dev-unlock` |
+
+Sürüm derlemesinde açıkken lisans ekranında "Owner/Dev" rozeti görünür.
 
 Kilit Rust tarafında uygulanır: kilitli bir özelliğin komutu `pro_required`
 hatasıyla reddedilir. Pro kapanınca Pro ayarları kapalı olarak kaydedilir. Pro
 yeniden açılınca yalnızca varsayılanı açık olup Free sürüm yüzünden kendiliğinden
 kapatılmış olanlar (akıllı pano, Drop Shelf) geri açılır; köprü gibi senin açtığın
 ya da kendin kapattığın ayarlar olduğu gibi kalır.
+
+## Sorun giderme ve geri bildirim
+
+- Günlükler `%LOCALAPPDATA%\Cova\logs\` altında günlük döner dosyalardadır.
+  API anahtarları, köprü belirteci, lisans anahtarı ve pano içerikleri maskelenir.
+- **Ayarlar > Hakkında > Tanılama Paketini Dışa Aktar**: maskelenmiş ayarlar ve
+  son 3 günün günlüklerini tek `.zip` yapar (İndirilenler'e).
+- **Sorun Bildir / Geri Bildirim**: derlemede verilen destek adresini
+  (`COVA_SUPPORT_URL`, web sayfası veya e-posta) açar. Adres verilmediyse düğme
+  kapalıdır ve bunu söyler. Cova hiçbir şeyi kendisi göndermez.
+- Ada görünmüyorsa tepsi simgesine sol tıkla.
 
 ## Kaynaktan derleme
 
@@ -193,7 +257,8 @@ ya da kendin kapattığın ayarlar olduğu gibi kalır.
 ```powershell
 npm ci
 npm run tauri dev                 # geliştirme: sıcak yeniden yükleme
-npx tauri build --no-bundle       # target/release/cova.exe
+npx tauri build --no-bundle       # target/release/cova.exe (Dev Unlock gizli)
+npx tauri build --no-bundle --features dev-unlock   # kişisel test: Dev Unlock görünür
 npx tauri build --bundles nsis,msi   # kurulum paketleri: target/release/bundle/
 npm run build:extension           # extensions/cova-claude-bridge/dist/
 ```
@@ -230,12 +295,12 @@ CI'da üç iş vardır: arayüz, Linux (Rust + Windows hedefi `check`) ve Window
 (clippy, test, release derleme, boş durum ölçümü). Windows işi `cova-windows-test`
 adlı bir artifact yükler: `cova.exe` + derlenmiş uzantı (kurulumsuz deneme için).
 
-## Sürüm paketleri ve güncelleyici
+## Sürüm paketleri, satış ayarları ve güncelleyici
 
 `.github/workflows/release-windows.yml` `.msi` ve `.exe` kurulumlarını üretir.
 
-- **Elle:** Actions > release-windows > Run workflow. İsteğe bağlı olarak
-  "geliştirici kilidini gizle" seçilebilir.
+- **Elle:** Actions > release-windows > Run workflow. "Geliştirici kilidini
+  gizle" kutusu varsayılan işaretlidir (satış için öyle bırak).
 - **Etiketle:** `git tag v0.1.0 && git push origin v0.1.0`. Paketlerle birlikte
   **taslak** bir GitHub sürümü açılır; yayımlamak elle yapılır.
 
@@ -247,6 +312,20 @@ adlı bir artifact yükler: `cova.exe` + derlenmiş uzantı (kurulumsuz deneme i
 | `COVA_UPDATER_PUBKEY` | Variable | Yukarıdaki anahtarın açık kısmı; uygulamaya gömülür |
 | `COVA_UPDATER_ENDPOINT` | Variable | `latest.json` adresi (https). Sunucu seçimi K11 kararına bağlı |
 | `COVA_DEV_PUBKEY` | Variable | `COVA-DEV-` anahtarlarını doğrulayan açık anahtar |
+| `COVA_POLAR_ORG_ID` | Variable | Polar kuruluş kimliği (UUID). Yoksa satın alınan lisans etkinleştirilemez |
+| `COVA_POLAR_BENEFIT_ID` | Variable | İsteğe bağlı: yalnızca bu "License Key" avantajının anahtarları kabul edilir |
+| `COVA_POLAR_SANDBOX` | Variable | `1` ise Polar'ın deneme (sandbox) ucu kullanılır |
+| `COVA_PURCHASE_URL` | Variable | "Pro'ya Geç" satın alma sayfası (`https://`) |
+| `COVA_SUPPORT_URL` | Variable | "Sorun Bildir" adresi (`https://` veya `mailto:`) |
+
+Aynı değişkenler yerel derlemede ortam değişkeni olarak verilebilir
+(`$env:COVA_POLAR_ORG_ID="..."`, ardından `npx tauri build`). Uygulama adres
+uydurmaz: verilmeyen bağlantı arayüzde "tanımlı değil" olarak görünür.
+
+**Satıştan önce Polar'da:** bir ürün oluştur, ona **License Key** avantajı ekle
+(etkinleştirme sınırı 3), kuruluş kimliğini ve isteğe bağlı avantaj kimliğini
+yukarıdaki değişkenlere yaz. Polar'ın lisans uçları gizli anahtar istemez;
+uygulamaya hiçbir gizli değer gömülmez.
 
 Bunlar yoksa paketler yine üretilir; güncelleyici "yapılandırılmamış" olarak
 kalır ve hiçbir ağ çağrısı yapmaz. Yapılandırılınca Cova haftada bir denetler
@@ -289,14 +368,20 @@ extensions/cova-claude-bridge/   Manifest V3 uzantısı
 scripts/           measure-windows.ps1, dev-key.mjs, make-icons.py (yaratık logosundan
                    tüm ikonları üretir; Pillow gerekir)
 docs/              Faz faz Windows elle kontrol listeleri
+PRIVACY.md, EULA.md  Gizlilik politikası ve son kullanıcı lisans sözleşmesi (TASLAK)
 ```
 
-## Gizlilik
+## Gizlilik ve yasal belgeler
 
-- Cova hiçbir telemetri göndermez. Ağ erişimi yalnızca kullanıcı açarsa vardır:
-  Anthropic Admin API (anahtar kasada) ve güncelleyici (yapılandırılmışsa).
+- Cova hiçbir telemetri göndermez. Ağ erişimi yalnızca şu durumlarda vardır:
+  satın alınan lisansın Polar'da etkinleştirilmesi ve günlük doğrulaması,
+  Anthropic Admin API (kullanıcı anahtar girerse; anahtar kasada) ve güncelleyici
+  (yapılandırılmışsa).
 - Tarayıcı köprüsü yalnızca `127.0.0.1` üzerinde, yalnızca açıkken dinler;
   oturum belirtecinin yalnızca SHA-256 özeti saklanır.
 - Pano geçmişi bellekte tutulur; yalnızca sabitlenen öğeler DPAPI ile şifreli
   diske yazılır. Parola yöneticileri ve Windows'un "geçmişe alma" işaretli
   içerikleri kaydedilmez.
+- Ayrıntı: [`PRIVACY.md`](PRIVACY.md). Kullanım koşulları:
+  [`EULA.md`](EULA.md). **İkisi de taslaktır**; satıştan önce bir hukukçuya
+  gözden geçirtilmelidir.

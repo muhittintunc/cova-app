@@ -22,6 +22,7 @@ export function AboutSection() {
   const update = useStudio((s) => s.update);
   const save = useStudio((s) => s.save);
   const attempt = useStudio((s) => s.attempt);
+  const supportLink = useStudio((s) => s.license?.supportLink ?? false);
   const set = useStudio((s) => s.set);
   const navigate = useStudio((s) => s.navigate);
   const [checking, setChecking] = useState(false);
@@ -139,10 +140,15 @@ export function AboutSection() {
           </Button>
         </div>
         <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-          <p className="text-xs text-white/55">
-            {t("studio.about.feedbackHint")}
+          <p data-testid="feedback-hint" className="text-xs text-white/55">
+            {supportLink
+              ? t("studio.about.feedbackHint")
+              : t("studio.about.feedbackMissing")}
           </p>
-          <Button onClick={() => void attempt(commands.diagOpenFeedback())}>
+          <Button
+            disabled={!supportLink}
+            onClick={() => void attempt(commands.diagOpenFeedback())}
+          >
             {t("studio.about.feedback")}
           </Button>
         </div>

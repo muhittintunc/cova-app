@@ -1,5 +1,6 @@
 import {
   act,
+  configure,
   fireEvent,
   render,
   screen,
@@ -17,6 +18,26 @@ import { IslandApp } from "./IslandApp";
 
 let fake: FakeTransport;
 
+// Yük altında ilk açılış 1 sn'lik varsayılan bekleme süresini aşabiliyor.
+// Süre yalnızca üst sınırdır; geçen testler yine ilk uygun anda biter.
+configure({ asyncUtilTimeout: 5000 });
+
+/**
+ * Ada DOM'a girdiği an henüz hazır değildir: React mağaza aboneliklerini
+ * (useSyncExternalStore) ve bölge bildirimini aynı commit'in pasif
+ * efektlerinde kurar ve işlemci yükü altında bu efektler gecikebilir. O arada
+ * gönderilen olay mağazayı değiştirir ama ekranı yenilemez (Adım 3/3'te bulunan
+ * kırılganlığın asıl nedeni). İlk `island_set_hit_region` çağrısı bu efektlerin
+ * koştuğunu gösterir; testler olay göndermeden önce bunu bekler.
+ */
+async function ready(): Promise<HTMLElement> {
+  const island = await screen.findByTestId("island");
+  await waitFor(() => {
+    expect(fake.called("island_set_hit_region").length).toBeGreaterThan(0);
+  });
+  return island;
+}
+
 function mount() {
   return render(
     <I18nextProvider i18n={i18n}>
@@ -25,7 +46,9 @@ function mount() {
   );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Bir test dili İngilizceye alıyor; sonraki test Türkçe başlasın.
+  await i18n.changeLanguage("tr");
   fake = new FakeTransport();
   setTransport(fake);
   useDataStore.setState(initialData);
@@ -40,7 +63,7 @@ beforeEach(() => {
 describe("IslandApp", () => {
   it("açılışta durumu alır, içerik gelince compact olur ve hit bölgesini bildirir", async () => {
     mount();
-    const island = await screen.findByTestId("island");
+    const island = await ready();
     expect(island.dataset.mode).toBe("idle");
 
     act(() => {
@@ -61,9 +84,13 @@ describe("IslandApp", () => {
 
   it("imleç adada kalınca açılır ve oynat/duraklat Rust'a gider", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     act(() => {
-      fake.emit("island://pointer", { inside: true, dragHover: false, gaze: null });
+      fake.emit("island://pointer", {
+        inside: true,
+        dragHover: false,
+        gaze: null,
+      });
     });
     await waitFor(() => {
       expect(screen.getByTestId("island").dataset.mode).toBe("expanded");
@@ -82,7 +109,7 @@ describe("IslandApp", () => {
 
   it("ayar değişince tema ve dil uygulanır", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     act(() => {
       fake.emit("settings://changed", {
         ...settingsFixture,
@@ -101,7 +128,7 @@ describe("IslandApp", () => {
 
   it("HUD olayı 1,5 sn gösterilir, genişken gösterilmez", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     act(() => {
       fake.emit("system://hud", { kind: "volume", level: 0.42, muted: false });
     });
@@ -115,7 +142,11 @@ describe("IslandApp", () => {
     );
 
     act(() => {
-      fake.emit("island://pointer", { inside: true, dragHover: false, gaze: null });
+      fake.emit("island://pointer", {
+        inside: true,
+        dragHover: false,
+        gaze: null,
+      });
     });
     await waitFor(() => {
       expect(screen.getByTestId("island").dataset.mode).toBe("expanded");
@@ -132,7 +163,7 @@ describe("IslandApp", () => {
 
   it("tekerlek sesi, Shift+tekerlek parlaklığı değiştirir", async () => {
     mount();
-    const island = await screen.findByTestId("island");
+    const island = await ready();
     fireEvent.wheel(island, { deltaY: -100 });
     expect(fake.called("audio_adjust_volume").at(-1)?.args).toEqual({
       delta: 0.02,
@@ -148,9 +179,13 @@ describe("IslandApp", () => {
 
   it("parlaklık kaydırıcısı sistem panelinde çalışır", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     act(() => {
-      fake.emit("island://pointer", { inside: true, dragHover: false, gaze: null });
+      fake.emit("island://pointer", {
+        inside: true,
+        dragHover: false,
+        gaze: null,
+      });
     });
     await waitFor(() => {
       expect(screen.getByTestId("island").dataset.mode).toBe("expanded");
@@ -164,7 +199,7 @@ describe("IslandApp", () => {
 
   it("tam ekranda ada gizlenir ama gizlilik noktaları kalır", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     act(() => {
       fake.emit("island://layout", {
         ...emptyLayout,
@@ -190,14 +225,18 @@ describe("IslandApp", () => {
 
   it("genişlik ölçeği hit bölgesine yansır", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     act(() => {
       fake.emit("settings://changed", {
         ...settingsFixture,
         general: { ...settingsFixture.general, widthScale: 1.2 },
       });
       // Rust pencereyi 912×504'e büyütür ve ağzı ortaya koyar.
-      fake.emit("island://placement", { edge: "bottom", anchorX: 456, dragging: false });
+      fake.emit("island://placement", {
+        edge: "bottom",
+        anchorX: 456,
+        dragging: false,
+      });
     });
     await waitFor(() => {
       const last = fake.called("island_set_hit_region").at(-1);
@@ -210,7 +249,7 @@ describe("IslandApp", () => {
   });
   it("ai://alert gelince kenar ışığı amber, %95 üstünde nefes alan kırmızı olur", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     await waitFor(() => {
       expect(fake.called("bridge_status")).toHaveLength(1);
     });
@@ -257,10 +296,14 @@ describe("IslandApp", () => {
   });
   it("yerleşim olayı adayı yatayda taşır ve üst kenara alır", async () => {
     mount();
-    const island = await screen.findByTestId("island");
+    const island = await ready();
     expect(island.dataset.edge).toBe("bottom");
     act(() => {
-      fake.emit("island://placement", { edge: "top", anchorX: 120, dragging: false });
+      fake.emit("island://placement", {
+        edge: "top",
+        anchorX: 120,
+        dragging: false,
+      });
     });
     expect(screen.getByTestId("island").dataset.edge).toBe("top");
     await waitFor(() => {
@@ -273,7 +316,7 @@ describe("IslandApp", () => {
 
   it("tutamaçtan sürükleme Rust'a başlar/biter; ardından gelen tıklama adayı açmaz", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     const handle = screen.getByTestId("cave-handle");
     // jsdom'da işaretçi yakalama yok; sürükleme yine de başlamalı.
     handle.setPointerCapture = () => undefined;
@@ -291,7 +334,7 @@ describe("IslandApp", () => {
 
   it("Alt + sürükle yüzeyin her yerinden taşır", async () => {
     mount();
-    const island = await screen.findByTestId("island");
+    const island = await ready();
     island.setPointerCapture = () => undefined;
     fireEvent.pointerDown(island, { button: 0, pointerId: 2 });
     expect(fake.called("island_drag_start")).toHaveLength(0);
@@ -301,7 +344,7 @@ describe("IslandApp", () => {
 
   it("otomatik gizlemede boştaki ada ince ışık çizgisine iner", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     act(() => {
       fake.emit("settings://changed", {
         ...settingsFixture,
@@ -315,18 +358,24 @@ describe("IslandApp", () => {
 
   it("alt kenarda açılınca sekmeler tabanda kalır; dosya sürüklenince ağız açılır", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     act(() => {
-      fake.emit("island://pointer", { inside: false, dragHover: true, gaze: null });
+      fake.emit("island://pointer", {
+        inside: false,
+        dragHover: true,
+        gaze: null,
+      });
     });
     expect(screen.getByTestId("island").dataset.mouth).toBe("open");
     expect(screen.getByTestId("expanded-view").dataset.edge).toBe("bottom");
-    expect(screen.getByTestId("expanded-view").className).toContain("flex-col-reverse");
+    expect(screen.getByTestId("expanded-view").className).toContain(
+      "flex-col-reverse",
+    );
   });
 
   it("boşta: siyah kabartıdan bakan gözler; müzik çalarken yanında mikro ses dalgası", async () => {
     mount();
-    const island = await screen.findByTestId("island");
+    const island = await ready();
     expect(island.dataset.mode).toBe("idle");
     const eyes = await screen.findByTestId("creature-eyes");
     // Demo medyası çalıyor: gözler albüm rengini alır.
@@ -340,50 +389,71 @@ describe("IslandApp", () => {
   });
 
   it("imleç yaklaşınca gözler ona bakar; mikrofon açıkken kırmızı nokta", async () => {
+    // Adım 3/3: kip değişince eski yaratık bir süre çıkış animasyonunda kalır ve
+    // açılıştaki 400 ms'lik imleç zamanlayıcısı yük altında geç tetiklenip bir
+    // kip değişimi daha başlatabilir. Bu yüzden ara anlara değil, ekranın
+    // durulduğu son hâle bakılır: tek yaratık, doğru bakış ve kırmızı nokta.
     mount();
-    await screen.findByTestId("island");
+    await ready();
+    act(() => {
+      fake.emit("island://layout", {
+        ...emptyLayout,
+        privacy: { mic: true, camera: false },
+      });
+    });
+    await waitFor(() => {
+      const eyes = screen.getAllByTestId("creature-eyes");
+      expect(eyes).toHaveLength(1);
+      expect(eyes[0]?.dataset.gaze).toBe("center");
+    });
     act(() => {
       fake.emit("island://pointer", {
         inside: false,
         dragHover: false,
         gaze: { x: -1, y: -2 },
       });
-      fake.emit("island://layout", {
-        ...emptyLayout,
-        privacy: { mic: true, camera: false },
-      });
     });
-    // İçerik gelince ada kompakta geçer; çıkış animasyonu sürerken eski gözler
-    // de DOM'da olabilir. Hepsi aynı yöne bakar.
-    for (const eyes of screen.getAllByTestId("creature-eyes")) {
-      expect(eyes.dataset.gaze).toBe("-1,-2");
-    }
-    expect(screen.getAllByTestId("creature-mic").length).toBeGreaterThan(0);
+    await waitFor(() => {
+      const eyes = screen.getAllByTestId("creature-eyes");
+      expect(eyes).toHaveLength(1);
+      expect(eyes[0]?.dataset.gaze).toBe("-1,-2");
+      expect(screen.getByTestId("creature-mic")).toBeTruthy();
+    });
   });
 
   it("dosya sürüklenince patiler belirir; açık görünümde Odak sekmesi yok, Stüdyo düğmesi var", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     expect(screen.queryByTestId("creature-paws")).toBeNull();
     act(() => {
-      fake.emit("island://pointer", { inside: false, dragHover: true, gaze: null });
+      fake.emit("island://pointer", {
+        inside: false,
+        dragHover: true,
+        gaze: null,
+      });
     });
     expect(screen.getByTestId("creature-paws")).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Odak" })).toBeNull();
     for (const name of ["Medya", "AI", "Raf", "Pano", "Not"]) {
       expect(screen.getByRole("tab", { name })).toBeTruthy();
     }
-    fireEvent.click(screen.getByRole("button", { name: "Odak Stüdyosu'nu aç" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Odak Stüdyosu'nu aç" }),
+    );
     expect(fake.called("focus_open_window")).toHaveLength(1);
     act(() => {
-      fake.emit("island://pointer", { inside: false, dragHover: false, gaze: null });
+      fake.emit("island://pointer", {
+        inside: false,
+        dragHover: false,
+        gaze: null,
+      });
     });
     expect(screen.queryByTestId("creature-paws")).toBeNull();
   });
 
   it("Rahatsız Etmeyin: odak sürerken bildirimler susar, odak bitişi yine gelir", async () => {
     mount();
-    await screen.findByTestId("island");
+    await ready();
     act(() => {
       fake.emit("settings://changed", {
         ...settingsFixture,
@@ -418,7 +488,8 @@ describe("IslandApp", () => {
         },
       });
     });
-    expect(await screen.findByText("Odak süresi bitti, mola zamanı")).toBeTruthy();
+    expect(
+      await screen.findByText("Odak süresi bitti, mola zamanı"),
+    ).toBeTruthy();
   });
 });
-

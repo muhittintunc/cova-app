@@ -459,7 +459,8 @@
       "exportHint": "Masked settings and the last 3 days of logs are written to one .zip file. Keys, the bridge token and clipboard contents are left out.",
       "exported": "Bundle saved: {{path}}",
       "feedback": "Report a Problem / Feedback",
-      "feedbackHint": "Opens the feedback page in your browser. You attach the bundle yourself; Cova sends nothing."
+      "feedbackHint": "Opens the support address. You attach the bundle yourself; Cova sends nothing.",
+      "feedbackMissing": "No support address is set in this build. You can still export the diagnostics bundle."
     }
   },
   "license": {
@@ -493,12 +494,11 @@
     "devUnlockConfirm": "The developer unlock turns on every Pro feature on this computer. Continue?",
     "devUnlockOff": "Turn off developer unlock",
     "key": "License key",
-    "keyPlaceholder": "COVA-DEV-…",
+    "keyPlaceholder": "Your purchased key or COVA-DEV-…",
     "activate": "Activate",
     "keyStored": "Saved key: {{hint}}",
     "clearKey": "Remove key",
     "noKeyVerifier": "This build can't verify developer keys.",
-    "purchaseLater": "There's no purchase yet; the store link comes in a later phase.",
     "proRequired": "{{feature}} is part of Pro.",
     "error": {
       "malformed": "The key format is broken.",
@@ -506,13 +506,38 @@
       "expired": "The key has expired.",
       "no_verifier": "This build has no key verifier.",
       "unsupported": "This key type isn't supported yet.",
-      "unknown": "The key wasn't accepted."
+      "unknown": "The key wasn't accepted.",
+      "not_configured": "Purchase activation isn't configured in this build.",
+      "not_found": "This key wasn't found. Check the key in your purchase email.",
+      "activation_limit": "This license has reached its device limit. Remove it from another computer and try again.",
+      "not_permitted": "This license is revoked, disabled or expired.",
+      "wrong_product": "This key isn't for Cova.",
+      "network": "Couldn't reach the license server. Check your internet connection.",
+      "rate_limited": "Too many attempts. Try again in a little while.",
+      "server": "The license server isn't responding right now. Try again later.",
+      "parse": "Couldn't read the license server's reply.",
+      "purchase_inactive": "The saved key isn't active on this computer. Activate it again.",
+      "offline_expired": "The license hasn't been checked for a long time. Go online and press Check now.",
+      "support_link_missing": "No support address is set in this build.",
+      "purchase_link_missing": "No purchase page is set in this build."
     },
     "upgrade": "Upgrade to Pro",
     "trialLeft_one": "Pro trial: {{count}} day left",
     "trialLeft_other": "Pro trial: {{count}} days left",
     "trialEnded": "Pro trial has ended",
-    "freeLimits": "Free: shelf {{shelf}} items, clipboard {{clipboard}} items"
+    "freeLimits": "Free: shelf {{shelf}} items, clipboard {{clipboard}} items",
+    "purchaseNotConfigured": "Purchased licenses can't be activated in this build; developer keys and the trial still work.",
+    "device": {
+      "title": "License on this computer",
+      "limit": "Up to {{count}} devices per license",
+      "limitUnknown": "Device limit unknown",
+      "checked": "Last checked: {{date}}",
+      "offlineUntil": "Works offline until {{date}}",
+      "revalidate": "Check now",
+      "deactivate": "Remove license from this computer",
+      "deactivateConfirm": "Remove the license from this computer? Pro turns off and the device slot is freed; you can activate the key on another computer.",
+      "deactivateHint": "Remove it here before moving the license to another computer."
+    }
   },
   "onboarding": {
     "step": "Step {{n}} of {{total}}",

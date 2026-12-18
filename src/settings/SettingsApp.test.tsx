@@ -253,6 +253,78 @@ describe("Lisans", () => {
     expect(useStudio.getState().route).toBe("license");
   });
 
+  it("Adım 3/3: satın alma sayfası varsa Pro'ya Geç onu açar ve Lisans'a götürür", async () => {
+    fake.reply("license_state", { ...freeLicense, purchaseLink: true });
+    await mount("#/appearance");
+    fireEvent.click(screen.getByTestId("upgrade-themes"));
+    expect(useStudio.getState().route).toBe("license");
+    await waitFor(() => {
+      expect(fake.called("license_open_purchase")).toHaveLength(1);
+    });
+  });
+
+  it("Adım 3/3: Polar yapılandırılmamışsa bunu açıkça söyler", async () => {
+    await mount("#/license");
+    expect(screen.getByTestId("purchase-not-configured")).toBeTruthy();
+  });
+
+  it("Adım 3/3: Polar yapılandırılmışsa uyarı görünmez", async () => {
+    fake.reply("license_state", { ...freeLicense, purchaseConfigured: true });
+    await mount("#/license");
+    expect(screen.queryByTestId("purchase-not-configured")).toBeNull();
+  });
+
+  it("Adım 3/3: cihaz sınırına ulaşan anahtarda anlaşılır hata verir", async () => {
+    fake.reply("license_state", { ...freeLicense, purchaseConfigured: true });
+    fake.reply("license_activate", new Error("license_error:activation_limit"));
+    await mount("#/license");
+    const input = screen.getByLabelText("Lisans anahtarı");
+    fireEvent.change(input, { target: { value: "ABCD-1234-EFGH" } });
+    fireEvent.submit(input.closest("form") as HTMLFormElement);
+    expect(await screen.findByText(/cihaz sınırına ulaştı/)).toBeTruthy();
+  });
+
+  it("Adım 3/3: satın alınan lisansta cihaz bilgisini ve onaylı kaldırmayı gösterir", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const purchased = {
+      ...proLicense,
+      entitlements: {
+        ...proLicense.entitlements,
+        source: "purchased" as const,
+      },
+      purchaseConfigured: true,
+      keyHint: "WXYZ",
+      purchase: {
+        deviceLimit: 3,
+        validatedAt: now,
+        offlineUntil: now + 14 * 86_400,
+        expiresAt: null,
+      },
+    };
+    fake.reply("license_state", purchased);
+    fake.reply("license_deactivate_device", freeLicense);
+    await mount("#/license");
+    expect(screen.getByTestId("device-limit").textContent).toBe(
+      "Lisans başına en fazla 3 cihaz",
+    );
+    // Satın alınan anahtar "Anahtarı kaldır" ile değil, cihazdan kaldırılarak silinir.
+    expect(
+      screen.queryByRole("button", { name: "Anahtarı kaldır" }),
+    ).toBeNull();
+    const remove = screen.getByRole("button", {
+      name: "Bu bilgisayardan lisansı kaldır",
+    });
+    confirmDialog.ask = () => false;
+    fireEvent.click(remove);
+    expect(fake.called("license_deactivate_device")).toHaveLength(0);
+    confirmDialog.ask = () => true;
+    fireEvent.click(remove);
+    await waitFor(() => {
+      expect(useStudio.getState().license?.entitlements.tier).toBe("free");
+    });
+    expect(fake.called("license_deactivate_device")).toHaveLength(1);
+  });
+
   it("saklı anahtarın yalnızca son karakterlerini gösterir", async () => {
     fake.reply("license_state", { ...freeLicense, keyHint: "AB12" });
     await mount("#/license");
@@ -379,7 +451,21 @@ describe("Hakkında: tanılama ve geri bildirim (Adım 1/3)", () => {
     ).not.toHaveProperty("disabled", true);
   });
 
+  it("destek adresi yoksa geri bildirim düğmesi kapalıdır ve nedenini söyler", async () => {
+    await mount("#/about");
+    const btn = screen.getByRole("button", {
+      name: "Sorun Bildir / Geri Bildirim",
+    });
+    expect(btn).toHaveProperty("disabled", true);
+    expect(screen.getByTestId("feedback-hint").textContent).toMatch(
+      /destek adresi tanımlı değil/,
+    );
+    fireEvent.click(btn);
+    expect(fake.called("diag_open_feedback")).toHaveLength(0);
+  });
+
   it("geri bildirim düğmesi tarayıcı komutunu çağırır", async () => {
+    fake.reply("license_state", { ...freeLicense, supportLink: true });
     await mount("#/about");
     fireEvent.click(
       screen.getByRole("button", { name: "Sorun Bildir / Geri Bildirim" }),

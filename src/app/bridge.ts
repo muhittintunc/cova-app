@@ -12,6 +12,10 @@ import { startProductivity } from "./productivity";
 export async function startBridge(): Promise<Unlisten> {
   const data = useDataStore.getState();
   const island = useIslandStore.getState();
+  // İlk okuma yanıtı, o arada gelen daha yeni bir olayın üzerine yazmasın diye
+  // olaylar sayılır; yanıt geldiğinde araya olay girmişse yanıt atılır.
+  let placementEvents = 0;
+  let licenseEvents = 0;
 
   // Önce dinleyiciler açılır ki anlık görüntü ile ilk olay arasında değişiklik kaçmasın.
   const unlisteners = await Promise.all([
@@ -19,9 +23,10 @@ export async function startBridge(): Promise<Unlisten> {
     subscribe("island://pointer", (p) =>
       useIslandStore.getState().setPointer(p),
     ),
-    subscribe("island://placement", (p) =>
-      useIslandStore.getState().setPlacement(p),
-    ),
+    subscribe("island://placement", (p) => {
+      placementEvents += 1;
+      useIslandStore.getState().setPlacement(p);
+    }),
     subscribe("island://visibility", (visibility) =>
       data.patch({ visibility }),
     ),
@@ -47,7 +52,10 @@ export async function startBridge(): Promise<Unlisten> {
     subscribe("system://hud", (e) => useDataStore.getState().showHud(e)),
     subscribe("settings://changed", (settings) => data.patch({ settings })),
     subscribe("dev://scenario", (scenario) => data.patch({ scenario })),
-    subscribe("license://changed", (license) => data.patch({ license })),
+    subscribe("license://changed", (license) => {
+      licenseEvents += 1;
+      data.patch({ license });
+    }),
   ]);
 
   const [snapshot, settings, appInfo, bridge] = await Promise.all([
@@ -59,18 +67,22 @@ export async function startBridge(): Promise<Unlisten> {
   data.applySnapshot(snapshot);
   data.patch({ settings, appInfo, bridge });
   // Lisans okunamazsa (eski çekirdek, test) arayüz kilit göstermez; Rust yine denetler.
+  const licenseSeen = licenseEvents;
   commands
     .licenseState()
     .then((license) => {
-      useDataStore.getState().patch({ license });
+      if (licenseEvents === licenseSeen)
+        useDataStore.getState().patch({ license });
     })
     .catch(reportError);
   island.setLayout(snapshot.layout);
   // Yerleşim olayı pencere açılırken arayüzden önce gelmiş olabilir.
+  const placementSeen = placementEvents;
   commands
     .getPlacement()
     .then((p) => {
-      useIslandStore.getState().setPlacement(p);
+      if (placementEvents === placementSeen)
+        useIslandStore.getState().setPlacement(p);
     })
     .catch(reportError);
   const stopProductivity = await startProductivity();

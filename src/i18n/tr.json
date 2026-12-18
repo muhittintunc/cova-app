@@ -459,7 +459,8 @@
       "exportHint": "Maskelenmiş ayarlar ve son 3 günün günlükleri tek .zip dosyasına yazılır. Anahtarlar, köprü belirteci ve pano içerikleri pakete girmez.",
       "exported": "Paket kaydedildi: {{path}}",
       "feedback": "Sorun Bildir / Geri Bildirim",
-      "feedbackHint": "Tarayıcıda geri bildirim sayfası açılır. Paketi oraya kendin eklersin; Cova hiçbir şey göndermez."
+      "feedbackHint": "Destek adresi açılır. Paketi sen eklersin; Cova hiçbir şey göndermez.",
+      "feedbackMissing": "Bu derlemede destek adresi tanımlı değil. Tanılama paketini yine dışa aktarabilirsin."
     }
   },
   "license": {
@@ -493,12 +494,11 @@
     "devUnlockConfirm": "Geliştirici kilidini açmak tüm Pro özellikleri bu bilgisayarda açar. Devam edilsin mi?",
     "devUnlockOff": "Geliştirici kilidini kapat",
     "key": "Lisans anahtarı",
-    "keyPlaceholder": "COVA-DEV-…",
+    "keyPlaceholder": "Satın aldığın anahtar veya COVA-DEV-…",
     "activate": "Etkinleştir",
     "keyStored": "Kayıtlı anahtar: {{hint}}",
     "clearKey": "Anahtarı kaldır",
     "noKeyVerifier": "Bu derlemede geliştirici anahtarı doğrulanamaz.",
-    "purchaseLater": "Satın alma henüz yok; mağaza bağlantısı sonraki bir fazda gelecek.",
     "proRequired": "{{feature}} Pro sürümde açılır.",
     "error": {
       "malformed": "Anahtar biçimi bozuk.",
@@ -506,13 +506,38 @@
       "expired": "Anahtarın süresi dolmuş.",
       "no_verifier": "Bu derlemede anahtar doğrulayıcı yok.",
       "unsupported": "Bu anahtar türü henüz desteklenmiyor.",
-      "unknown": "Anahtar kabul edilmedi."
+      "unknown": "Anahtar kabul edilmedi.",
+      "not_configured": "Bu derlemede satın alma etkinleştirmesi yapılandırılmamış.",
+      "not_found": "Bu anahtar bulunamadı. Satın alma e-postandaki anahtarı kontrol et.",
+      "activation_limit": "Bu lisans cihaz sınırına ulaştı. Başka bir bilgisayardan kaldırıp yeniden dene.",
+      "not_permitted": "Bu lisans iptal edilmiş, devre dışı ya da süresi dolmuş.",
+      "wrong_product": "Bu anahtar Cova için değil.",
+      "network": "Lisans sunucusuna ulaşılamadı. İnternet bağlantını kontrol et.",
+      "rate_limited": "Çok fazla deneme yapıldı. Biraz sonra yeniden dene.",
+      "server": "Lisans sunucusu şu an yanıt vermiyor. Biraz sonra yeniden dene.",
+      "parse": "Lisans sunucusunun yanıtı okunamadı.",
+      "purchase_inactive": "Kayıtlı anahtar bu bilgisayarda etkin değil. Yeniden etkinleştir.",
+      "offline_expired": "Lisans uzun süredir doğrulanamadı. İnternete bağlanıp Şimdi doğrula'ya bas.",
+      "support_link_missing": "Bu derlemede destek adresi tanımlı değil.",
+      "purchase_link_missing": "Bu derlemede satın alma sayfası tanımlı değil."
     },
     "upgrade": "Pro'ya Geç",
     "trialLeft_one": "Pro denemesi: {{count}} gün kaldı",
     "trialLeft_other": "Pro denemesi: {{count}} gün kaldı",
     "trialEnded": "Pro denemesi bitti",
-    "freeLimits": "Free: raf {{shelf}} öğe, pano {{clipboard}} öğe"
+    "freeLimits": "Free: raf {{shelf}} öğe, pano {{clipboard}} öğe",
+    "purchaseNotConfigured": "Bu derlemede satın alınan lisans etkinleştirilemez; geliştirici anahtarı ve deneme çalışır.",
+    "device": {
+      "title": "Bu bilgisayardaki lisans",
+      "limit": "Lisans başına en fazla {{count}} cihaz",
+      "limitUnknown": "Cihaz sınırı bilinmiyor",
+      "checked": "Son doğrulama: {{date}}",
+      "offlineUntil": "İnternetsiz çalışma: {{date}} tarihine kadar",
+      "revalidate": "Şimdi doğrula",
+      "deactivate": "Bu bilgisayardan lisansı kaldır",
+      "deactivateConfirm": "Lisans bu bilgisayardan kaldırılsın mı? Pro kapanır ve cihaz hakkın boşalır; anahtarla başka bir bilgisayarda etkinleştirebilirsin.",
+      "deactivateHint": "Lisansı başka bir bilgisayara taşımadan önce burada kaldır."
+    }
   },
   "onboarding": {
     "step": "Adım {{n}}/{{total}}",

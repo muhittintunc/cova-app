@@ -75,8 +75,18 @@ jobs:
       - run: npm run build
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace --no-fail-fast
-      - name: Release derleme (paketlemesiz)
-        run: npx tauri build --no-bundle
+      # Kişisel test paketi: Dev Unlock bilerek AÇIK (§30.1). Satış paketi
+      # release-windows.yml'dedir ve bu özelliği hiç almaz.
+      - name: Release derleme (paketlemesiz, Dev Unlock açık)
+        run: npx tauri build --no-bundle --features dev-unlock
+        # Bağlantılar ve Polar kimlikleri depo değişkenlerinden gelir (§30.2, §30.3);
+        # tanımlı değilse uygulama bunları "ayarlanmamış" olarak gösterir.
+        env:
+          COVA_SUPPORT_URL: ${{ vars.COVA_SUPPORT_URL }}
+          COVA_PURCHASE_URL: ${{ vars.COVA_PURCHASE_URL }}
+          COVA_POLAR_ORG_ID: ${{ vars.COVA_POLAR_ORG_ID }}
+          COVA_POLAR_BENEFIT_ID: ${{ vars.COVA_POLAR_BENEFIT_ID }}
+          COVA_POLAR_SANDBOX: ${{ vars.COVA_POLAR_SANDBOX }}
       - name: Tarayıcı uzantısını derle
         run: npm run build:extension
       - name: Windows test paketi (cova.exe + uzantı)

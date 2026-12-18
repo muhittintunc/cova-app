@@ -15,7 +15,7 @@ pub fn app_info(state: State<'_, AppState>) -> AppInfo {
         demo_data: state.services.mode == PlatformMode::Mock,
         native_telemetry: state.services.native_telemetry,
         output_switching: state.services.audio.set_default_support() != Support::Unsupported,
-        dev_unlock_available: cfg!(not(feature = "hide-dev-unlock")),
+        dev_unlock_available: crate::license::DEV_UNLOCK_AVAILABLE,
         os: format!(
             "{} ({})",
             std::env::consts::OS,

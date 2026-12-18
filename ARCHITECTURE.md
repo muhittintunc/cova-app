@@ -838,9 +838,9 @@ pub trait LicenseVerifier: Send + Sync {
 - **Dev/Owner Unlock (onaylı ek):** Yerel geliştirme ve kişisel kullanım için tüm Pro özelliklerin kilidi iki yoldan açılır:
   1. **Ayarlar > Lisans > "Geliştirici kilidini aç"** düğmesi: tek tık, onay iletişim kutusuyla. `license.dev_unlock = true` yazılır; `Entitlements.tier = Pro`, `source = DevUnlock`. Aynı ekrandan tek tıkla geri alınır.
   2. **Yerel geliştirici anahtarı:** Lisans alanına `COVA-DEV-` önekli bir anahtar girilir. Anahtar ağa gönderilmez; `DevVerifier` tarafından yerel olarak doğrulanır (sabit bir genel anahtarla Ed25519 imzası; derleme sırasında `COVA_DEV_PUBKEY` verilmezse geliştirme derlemelerinde gömülü test anahtarı kullanılır).
-  - Hata ayıklama derlemelerinde (`debug_assertions`) ve mock modda düğme her zaman görünür. Sürüm derlemelerinde de görünür ama "Owner/Dev" rozetiyle işaretlenir; bu bilinçli bir tercihtir (kişisel kullanım). İleride satışta gizlemek istenirse derleme bayrağı `--features hide-dev-unlock` ile kaldırılır.
+  - Hata ayıklama derlemelerinde (`debug_assertions`) ve mock modda düğme her zaman görünür. Sürüm derlemelerinde de görünür ama "Owner/Dev" rozetiyle işaretlenir; bu bilinçli bir tercihtir (kişisel kullanım). İleride satışta gizlemek istenirse derleme bayrağı `--features hide-dev-unlock` ile kaldırılır. *(Adım 3/3'te değişti: sürüm derlemesinde varsayılan gizli, bkz. §30.1.)*
   - `Entitlements` içinde `source: LicenseSource { Free, DevUnlock, DevKey, Purchased }` alanı tutulur; arayüz kaynağı gösterir.
-- Hangi özelliğin Free/Pro olacağı iş kararıdır (Karar K10). "Görünen her öğe çalışır" kuralı nedeniyle LemonSqueezy entegrasyonu bağlanana kadar arayüzde satın alma düğmesi gösterilmez.
+- Hangi özelliğin Free/Pro olacağı iş kararıdır (Karar K10). "Görünen her öğe çalışır" kuralı nedeniyle LemonSqueezy entegrasyonu bağlanana kadar arayüzde satın alma düğmesi gösterilmez. *(Adım 3/3'te değişti: lisans hizmeti Polar oldu, bkz. §30.3.)*
 
 ### 12.5 Güncelleyici
 
@@ -1255,7 +1255,7 @@ Faz 5, Ayarlar Stüdyosu'nu, ilk açılış sihirbazını, lisans/özellik katma
 
 1. **Gerçek kilit Rust'ta:** Her ayar yaması `license::enforce` ile denetlenir; kilitli bir özelliği açmaya çalışan yama `pro_required:<özellik>` ile reddedilir. Raf, pano, köprü ve Admin API komutları da ayrıca denetlenir. Arayüzdeki kilit yalnızca görünümdür.
 2. **Kilit kapanınca:** Pro düşünce (Dev Unlock kapatma, anahtar silme/süre dolması) Pro ayarları kapalı olarak kaydedilir ve köprü kapatılır. Kilit yeniden açılınca bu ayarlar kendiliğinden açılmaz; kullanıcı açar. Sihirbazın modül adımı Dev Unlock'u orada sunar ki Pro modüller ilk açılışta açılabilsin.
-3. **Owner/Dev rozeti:** Sürüm derlemesinde Dev Unlock açıksa lisans ekranında görünür. `--features hide-dev-unlock` tek tık kilidi hem arayüzden hem komuttan kaldırır.
+3. **Owner/Dev rozeti:** Sürüm derlemesinde Dev Unlock açıksa lisans ekranında görünür. `--features hide-dev-unlock` tek tık kilidi hem arayüzden hem komuttan kaldırır. *(Adım 3/3: artık varsayılan, bkz. §30.1.)*
 4. **Açık anahtarlar derlemede gömülür:** `COVA_DEV_PUBKEY`, `COVA_UPDATER_PUBKEY` ve `COVA_UPDATER_ENDPOINT` (https zorunlu) `option_env!` ile okunur. Hata ayıklama derlemeleri ayrıca gömülü test tohumunu kabul eder; sürüm derlemesine girmez.
 5. **Güncelleyici yapılandırması:** `tauri.conf.json` içinde değil, kodda (`updater_builder`) kurulur. Yapılandırılmamış derlemede eklenti hiç yüklenmez ve hiçbir ağ çağrısı yapılmaz; Ayarlar > Hakkında bunu söyler. Denetim haftalıktır, kapatılabilir; kurulum yalnızca kullanıcı onayıyla olur. Sunucu seçimi (K11) hâlâ açık.
 6. **Sihirbaz ayrı pencere değil, Ayarlar penceresinde bir bölümdür** (`#/onboarding`). Mevcut kullanıcılar için v6 göçü sihirbazı tamamlanmış sayar.
@@ -1555,7 +1555,8 @@ Elle test listesi: `docs/asama2-windows-checklist.md`.
   (toplam 8 MB, yeniden maskelenmiş).
 - `diag_open_feedback`: tarayıcıda `FEEDBACK_URL` açılır; adrese yalnızca sürüm
   ve işletim sistemi eklenir. **Adres şimdilik gizli deponun issue sayfası;**
-  satıştan önce herkese açık bir adresle değiştirilmeli.
+  satıştan önce herkese açık bir adresle değiştirilmeli. *(Adım 3/3'te değişti:
+  sabit adres kaldırıldı, `COVA_SUPPORT_URL`, bkz. §30.2.)*
 - Hakkında'da "Tanılama ve geri bildirim" kartı.
 
 ### 28.4 Doğrulanmayanlar
@@ -1623,3 +1624,105 @@ Elle test listesi: `docs/adim1-windows-checklist.md`.
   `Alt+Shift+Space` adayı gizleyip geri açtı.
 - Gerçek Windows'ta tuş çakışmaları, `SendInput` ile düz yapıştırma, odak iadesi
   ve dosya seçici denenmedi. Elle test listesi: `docs/adim2-windows-checklist.md`.
+
+## 30. Adım 3/3: satışa hazırlık, release kilidi ve final paketleme (18 Aralık 2026)
+
+### 30.1 Geliştirici kilidi (Dev Unlock) derlemeye göre
+
+- `src-tauri/Cargo.toml`: `default = ["hide-dev-unlock"]`, ayrıca `dev-unlock` özelliği.
+- `DEV_UNLOCK_AVAILABLE = debug_assertions || feature "dev-unlock" || !feature "hide-dev-unlock"`.
+  Kilit gizliyken hem Lisans ekranındaki anahtar hem `license_set_dev_unlock` komutu kapalıdır.
+- `release-windows.yml`: varsayılan gizli. Elle çalıştırmada "Dev Unlock'u gizle"
+  kutusu kaldırılırsa `--features dev-unlock` eklenir ve uyarı yazılır; etiketle
+  (`v*`) çalışan sürümde kilit hep gizlidir.
+- `ci.yml` (`cova-windows-test`): `npx tauri build --no-bundle --features dev-unlock`,
+  yani kişisel test paketinde kilit görünür.
+
+### 30.2 Bağlantıların tek yapılandırma noktası
+
+- `src-tauri/src/links.rs`: `COVA_SUPPORT_URL`, `COVA_PURCHASE_URL`,
+  `COVA_POLAR_ORG_ID`, `COVA_POLAR_BENEFIT_ID`, `COVA_POLAR_SANDBOX` derleme
+  zamanında `option_env!` ile okunur. CI'da depo değişkenlerinden gelir.
+- `cova-core/src/links.rs`: yalnızca `https://` (noktalı ana makine, `@` yok) veya
+  `mailto:` kabul edilir; boşluk/denetim karakteri ve 512 karakterden uzun adres
+  reddedilir. `mailto:` adresine konu ve gövde olarak yalnızca sürüm ve işletim
+  sistemi eklenir.
+- Gizli deponun issue adresi (`FEEDBACK_URL`) koddan kaldırıldı. **Varsayılan
+  adres yoktur:** uygulama adres uydurmaz. Destek adresi verilmediyse "Sorun
+  Bildir" düğmesi kapalıdır ve nedenini söyler (tanılama paketi yine çalışır);
+  satın alma sayfası verilmediyse "Pro'ya Geç" yalnızca Lisans ekranına gider.
+- Yeni komutlar: `license_open_purchase`; `diag_open_feedback` artık
+  `COVA_SUPPORT_URL` kullanır. Hata anahtarları `support_link_missing`,
+  `purchase_link_missing`.
+
+### 30.3 Lisans: Lemon Squeezy yerine Polar
+
+- **Neden:** Lemon Squeezy'nin kendi API sayfası yeni kayıt almadığını ve
+  31 Mart 2027'de kapanacağını yazıyor. Kullanıcı 18 Aralık'ta Polar'ı seçti.
+- Polar'ın müşteri portalı lisans uçları (`/v1/customer-portal/license-keys/activate`,
+  `/validate`, `/deactivate`) gizli anahtar istemez; uygulamaya gizli değer gömülmez.
+- `cova-core/src/polar.rs` (saf mantık): istek gövdeleri, yanıt ayrıştırma,
+  kuruluş/avantaj/durum denetimi (`granted`), hata eşleme (403 + "limit" →
+  `activation_limit`), `PolarRecord` (etkinleştirme kimliği, cihaz sınırı,
+  bitiş, son doğrulama; `Debug` kimliği maskeler), 14 günlük çevrimdışı tolerans,
+  24 saatte bir yeniden doğrulama.
+- `cova-platform/src/polar.rs`: `reqwest` istemcisi (20 sn zaman aşımı). Ağ
+  hatası metni anahtarı içermez (testli).
+- `src-tauri/src/license.rs`:
+  - Geliştirici anahtarı (`COVA-DEV-`) eskisi gibi yerelde doğrulanır.
+  - Diğer anahtarlar Polar'da "Cova · BİLGİSAYAR-ADI" etiketiyle etkinleştirilir;
+    anahtar ve kayıt (`polar_license`) Windows Credential Manager'a yazılır.
+    Bu bilgisayarda başka bir anahtarın etkinleştirmesi varsa önce o kaldırılır.
+  - Öncelik: Dev Unlock > satın alınmış > geliştirici anahtarı > deneme > Free.
+  - Yeniden doğrulama mevcut 10 dakikalık deneme döngüsünde, zamanı gelince.
+    Polar lisansın geçersiz olduğunu söylerse kayıt silinir; ağ hatası kaydı
+    bozmaz. "Şimdi doğrula" (`license_revalidate`) hemen dener.
+  - "Bu bilgisayardan lisansı kaldır" (`license_deactivate_device`): Polar'da
+    siler, sonra anahtar ve kaydı kasadan siler. İnternet yoksa hiçbir şey silinmez.
+- `LicenseView`'a `purchaseConfigured`, `purchase` (cihaz sınırı, son doğrulama,
+  çevrimdışı bitiş, bitiş), `purchaseLink`, `supportLink` eklendi.
+
+### 30.4 Kırılgan test
+
+Sorun tek bir testte değil, `IslandApp.test.tsx` dosyasının tamamındaydı; işlemci
+yükü altında (paralel çalıştırma veya meşgul makine) 12 çalıştırmadan ~3'ünde
+farklı testler düşüyordu. Bulunan nedenler:
+
+1. **Asıl neden (test):** Ada DOM'a girdiği an testler olay gönderiyordu. React,
+   mağaza aboneliklerini (`useSyncExternalStore`) aynı commit'in pasif
+   efektlerinde kurar; yük altında bu efektler gecikince olay mağazayı değiştiriyor
+   ama ekran yenilenmiyordu (mağaza `compact`, DOM `idle`). Testler artık
+   `ready()` ile ilk `island_set_hit_region` çağrısını (aynı commit'in pasif
+   efekti) bekledikten sonra olay gönderiyor.
+2. **Uygulama, `IslandApp.tsx`:** Açılış efekti `t`'ye bağlıydı; dil değişince
+   köprü kapanıp yeniden kuruluyor, arada gelen olaylar kayboluyor ve eski anlık
+   görüntü yenisinin üzerine yazılıyordu. Bağımlılıktan çıkarıldı (hata metni
+   `i18n.t` ile).
+3. **Uygulama, `bridge.ts`:** Açılıştaki `getPlacement` ve `licenseState`
+   yanıtları, o arada gelen daha yeni `island://placement` / `license://changed`
+   olayının üzerine yazabiliyordu. Olaylar sayılıyor; araya olay girmişse yanıt
+   atılıyor.
+4. **Test yalıtımı:** Dili İngilizceye alan testten sonra her test Türkçe başlar;
+   gözler testi ara anlara değil durulmuş son hâle bakar; bekleme üst sınırı 5 sn.
+
+Doğrulama: 10 meşgul döngü altında dosya 20 kez üst üste, tüm paket 3'ü paralel
+4 tur çalıştırıldı; hiç düşmedi.
+
+### 30.5 Yasal belgeler
+
+`PRIVACY.md` ve `EULA.md` kökte **taslak** olarak eklendi; köşeli parantezli
+alanlar (satıcı, iletişim, iade, uygulanacak hukuk) doldurulmalı ve satıştan
+önce hukuki gözden geçirme yapılmalı.
+
+### 30.6 Sapmalar
+
+1. Lemon Squeezy yerine Polar (kullanıcı onaylı).
+2. Polar etkin cihaz sayısını döndürmez; ekran "x / 3 kullanımda" yerine
+   "Lisans başına en fazla 3 cihaz" gösterir. Sınır Polar ürününde ayarlanır.
+3. Varsayılan destek/satın alma adresi uydurulmadı; adres verilmezse ilgili
+   düğme bunu açıkça söyler.
+4. Etkinleştirme etiketi bilgisayar adını içerir (cihazları Polar panelinde
+   ayırt etmek için); PRIVACY.md'de belirtildi.
+5. 14 günlük çevrimdışı tolerans §12.4'teki plandan alındı; doğrulama haftalık
+   değil günlük (ağ yükü önemsiz, iptaller daha çabuk yansır).
+

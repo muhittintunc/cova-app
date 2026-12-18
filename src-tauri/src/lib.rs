@@ -11,6 +11,7 @@ mod error;
 mod focus_window;
 mod i18n;
 mod license;
+mod links;
 mod productivity;
 mod settings_io;
 mod settings_window;
@@ -356,6 +357,9 @@ pub fn run() {
             commands::license::license_set_dev_unlock,
             commands::license::license_activate,
             commands::license::license_clear_key,
+            commands::license::license_deactivate_device,
+            commands::license::license_revalidate,
+            commands::license::license_open_purchase,
             commands::island::island_get_snapshot,
             commands::island::island_set_hit_region,
             commands::island::island_hide,

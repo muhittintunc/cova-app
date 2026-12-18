@@ -175,6 +175,9 @@ export const commands = {
   licenseActivate: (key: string) =>
     call<LicenseView>("license_activate", { key }),
   licenseClearKey: () => call<LicenseView>("license_clear_key"),
+  licenseDeactivateDevice: () => call<LicenseView>("license_deactivate_device"),
+  licenseRevalidate: () => call<LicenseView>("license_revalidate"),
+  licenseOpenPurchase: () => call<null>("license_open_purchase"),
   updateStatus: () => call<UpdateStatus>("update_status"),
   updateCheck: () => call<UpdateStatus>("update_check"),
   updateInstall: () => call<null>("update_install"),

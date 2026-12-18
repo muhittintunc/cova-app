@@ -96,6 +96,10 @@ export const freeLicense: LicenseView = {
   trialDaysLeft: null,
   freeShelfLimit: 3,
   freeClipboardLimit: 5,
+  purchaseConfigured: false,
+  purchase: null,
+  purchaseLink: false,
+  supportLink: false,
 };
 
 export const proLicense: LicenseView = {
@@ -174,6 +178,7 @@ export class FakeTransport implements Transport {
       diag_export_bundle:
         "C:\\Users\\demo\\Downloads\\cova-tanilama-20261218-081000.zip",
       diag_open_feedback: null,
+      license_open_purchase: null,
       settings_export:
         "C:\\Users\\demo\\Downloads\\cova-ayarlar-20261218-090000.json",
       settings_import: { settings: settingsFixture, lockedFeatures: [] },
