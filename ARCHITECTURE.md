@@ -1510,3 +1510,58 @@ yapısı olduğu gibi kaldı; bu aşama onların üzerine eklendi.
   WebCrypto ile test edildi).
 
 Elle test listesi: `docs/asama2-windows-checklist.md`.
+
+---
+
+## 28. Adım 1/3: çalışma kontrolü ve hata günlüğü (18 Aralık 2026)
+
+### 28.1 Kontrol sonucu
+
+- **Mock çalıştırma (Linux, Xvfb 1920×1080):** açılış, alt kenardaki kompakt
+  şerit, hover ile alt-ortadan yukarı genişleme ve imleç çıkınca geri kapanma
+  sorunsuz. Günlükte hata yok.
+- **Kapanış:** Linux'ta SIGTERM süreci zorla bitirir (Tauri sinyal yakalamaz).
+  Windows'taki tepsi "Çık" yolu `app.exit(0)` → `RunEvent::Exit` ile raf geçici
+  dosyalarını siler, notu diske yazar ve ayarları kaydeder; kod incelendi.
+- **Hit-test ve DPI:** imleç fiziksel `GetCursorPos`/`cursor_position`, pencere
+  fiziksel `outer_position`, ikisinin farkı `scale_factor` ile mantıksal birime
+  bölünüyor; bölge `island_set_hit_region` ile mantıksal geliyor. Yerleşim
+  `work_area` (fiziksel) üzerinden `dock::layout` ile hesaplanıyor ve 1,5 ölçek
+  testi var. %125/%150'de çarpım hatası bulunmadı; değişiklik yapılmadı.
+- **Kilitlenme riski:** ana iş parçacığı çağrıları sırasında tutulan kilit yok.
+- **Tepsi sol tık:** zaten adayı aç/kapa yapıyordu (`tray.rs`); değişiklik yok.
+
+### 28.2 Dönen günlük
+
+- `cova_core::diag`: maskeleme (`redact`, `redact_json`), elle yazılmış ZIP
+  (stored, CRC32), dosya adı ve saklama kuralları. Yeni bağımlılık yok.
+- `src-tauri/src/diagnostics.rs`: `RollingLog` + `LogSink` (`MakeWriter`).
+  - Klasör: `%LOCALAPPDATA%\Cova\logs\` (geliştirmede XDG durum klasörü).
+  - Ad: `cova-YYYY-MM-DD.log`, sonra `.1.log` … ; gün **UTC**'dir.
+  - Parça 5 MB, günde en çok 4 parça (sonrası o gün düşürülür), 7 gün saklanır;
+    eski dosyalar açılışta silinir.
+  - Her olay diske inmeden `redact` edilir: `sk-ant-…`, `COVA-…`, token/secret/
+    password değerleri, 32+ karakterlik belirteçler, kullanıcı klasörü adı.
+  - Panik kancası çökme mesajını da günlüğe yazar.
+  - Pano, raf ve not içerikleri hiçbir `tracing` çağrısında yer almıyor
+    (tarandı); maskeleme ikinci emniyet.
+
+### 28.3 Tanılama paketi ve geri bildirim
+
+- `diag_export_bundle`: İndirilenler'e (yoksa Masaüstü, yoksa geçici klasör)
+  `cova-tanilama-YYYYMMDD-HHMMSS.zip` yazar ve Gezgin'de seçili gösterir.
+  İçerik: maskelenmiş `settings.json`, `info.txt` (sürüm, işletim sistemi,
+  şema, yalnızca lisans düzeyi, monitör boyut/ölçek), son 3 günün günlükleri
+  (toplam 8 MB, yeniden maskelenmiş).
+- `diag_open_feedback`: tarayıcıda `FEEDBACK_URL` açılır; adrese yalnızca sürüm
+  ve işletim sistemi eklenir. **Adres şimdilik gizli deponun issue sayfası;**
+  satıştan önce herkese açık bir adresle değiştirilmeli.
+- Hakkında'da "Tanılama ve geri bildirim" kartı.
+
+### 28.4 Doğrulanmayanlar
+
+- Gerçek Windows'ta günlük klasörü, Gezgin'de seçili gösterme ve tarayıcı açma
+  denenmedi; Linux mock çalıştırmada günlük dosyası yazıldı ve 17 günlük eski
+  dosya silindi.
+
+Elle test listesi: `docs/adim1-windows-checklist.md`.

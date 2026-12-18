@@ -405,7 +405,14 @@
       "developer": "Developer",
       "scenario": "Demo scenario",
       "demoData": "Outside Windows this build shows demo data.",
-      "onboarding": "Open the first-run wizard again"
+      "onboarding": "Open the first-run wizard again",
+      "diagnostics": "Diagnostics and feedback",
+      "exportBundle": "Export Diagnostics Bundle",
+      "exporting": "Preparing…",
+      "exportHint": "Masked settings and the last 3 days of logs are written to one .zip file. Keys, the bridge token and clipboard contents are left out.",
+      "exported": "Bundle saved: {{path}}",
+      "feedback": "Report a Problem / Feedback",
+      "feedbackHint": "Opens the feedback page in your browser. You attach the bundle yourself; Cova sends nothing."
     }
   },
   "license": {

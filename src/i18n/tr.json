@@ -405,7 +405,14 @@
       "developer": "Geliştirici",
       "scenario": "Demo senaryosu",
       "demoData": "Bu derleme Windows dışında demo verileri gösterir.",
-      "onboarding": "İlk açılış sihirbazını yeniden aç"
+      "onboarding": "İlk açılış sihirbazını yeniden aç",
+      "diagnostics": "Tanılama ve geri bildirim",
+      "exportBundle": "Tanılama Paketini Dışa Aktar",
+      "exporting": "Hazırlanıyor…",
+      "exportHint": "Maskelenmiş ayarlar ve son 3 günün günlükleri tek .zip dosyasına yazılır. Anahtarlar, köprü belirteci ve pano içerikleri pakete girmez.",
+      "exported": "Paket kaydedildi: {{path}}",
+      "feedback": "Sorun Bildir / Geri Bildirim",
+      "feedbackHint": "Tarayıcıda geri bildirim sayfası açılır. Paketi oraya kendin eklersin; Cova hiçbir şey göndermez."
     }
   },
   "license": {

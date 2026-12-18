@@ -96,6 +96,9 @@ export const commands = {
   aiUsageHistory: () => call<UsageHistoryView | null>("ai_usage_history"),
   aiOpenStatsWindow: () => call<null>("ai_open_stats_window"),
   aiOpenUsagePage: () => call<null>("ai_open_usage_page"),
+  /** Adım 1/3: maskelenmiş ayarlar + son günlükler; kaydedilen yolu döner. */
+  diagExportBundle: () => call<string>("diag_export_bundle"),
+  diagOpenFeedback: () => call<null>("diag_open_feedback"),
 
   // Faz 3: tarayıcı köprüsü (§9)
   bridgeStatus: () => call<BridgeStatus>("bridge_status"),
@@ -109,11 +112,9 @@ export const commands = {
   shelfList: () => call<ShelfItem[]>("shelf_list"),
   shelfRemove: (id: number) => call<ShelfItem[]>("shelf_remove", { id }),
   shelfClear: () => call<ShelfItem[]>("shelf_clear"),
-  shelfAddText: (text: string) =>
-    call<ShelfItem[]>("shelf_add_text", { text }),
+  shelfAddText: (text: string) => call<ShelfItem[]>("shelf_add_text", { text }),
   shelfCopy: (id: number) => call<null>("shelf_copy", { id }),
-  shelfStartDragOut: (id: number) =>
-    call<null>("shelf_start_drag_out", { id }),
+  shelfStartDragOut: (id: number) => call<null>("shelf_start_drag_out", { id }),
 
   // Faz 4: Odak/Pomodoro
   focusState: () => call<FocusState>("focus_state"),

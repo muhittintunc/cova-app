@@ -8,6 +8,7 @@ pub mod ai;
 pub mod arbiter;
 pub mod bridge;
 pub mod clipboard;
+pub mod diag;
 pub mod dock;
 pub mod error;
 pub mod focus;

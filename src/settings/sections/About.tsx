@@ -1,4 +1,4 @@
-/** Hakkında: sürüm, güncelleyici (§12.5) ve geliştirici ayarları. */
+/** Hakkında: sürüm, güncelleyici (§12.5), tanılama/geri bildirim ve geliştirici ayarları. */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { locale } from "../../i18n";
@@ -25,6 +25,8 @@ export function AboutSection() {
   const set = useStudio((s) => s.set);
   const navigate = useStudio((s) => s.navigate);
   const [checking, setChecking] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [bundlePath, setBundlePath] = useState<string | null>(null);
   if (!settings) return null;
   const lang = settings.general.language;
   const last = update?.lastCheckUnixS ?? settings.updates.lastCheckUnixS;
@@ -36,7 +38,9 @@ export function AboutSection() {
         Cova · {t("studio.about.version", { version: info?.version ?? "?" })}
       </p>
 
-      <h3 className="mb-2 text-sm font-semibold">{t("studio.about.updates")}</h3>
+      <h3 className="mb-2 text-sm font-semibold">
+        {t("studio.about.updates")}
+      </h3>
       <Card>
         {update?.configured === true ? (
           <>
@@ -82,7 +86,9 @@ export function AboutSection() {
                     });
                   }}
                 >
-                  {checking ? t("studio.about.checking") : t("studio.about.check")}
+                  {checking
+                    ? t("studio.about.checking")
+                    : t("studio.about.check")}
                 </Button>
                 {update.available && (
                   <Button
@@ -100,6 +106,46 @@ export function AboutSection() {
             {t("studio.about.notConfigured")}
           </p>
         )}
+      </Card>
+
+      <h3 className="mt-6 mb-2 text-sm font-semibold">
+        {t("studio.about.diagnostics")}
+      </h3>
+      <Card>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+          <div>
+            <p className="text-xs text-white/55">
+              {t("studio.about.exportHint")}
+            </p>
+            {bundlePath !== null && (
+              <p role="status" className="mt-1 text-xs break-all">
+                {t("studio.about.exported", { path: bundlePath })}
+              </p>
+            )}
+          </div>
+          <Button
+            disabled={exporting}
+            onClick={() => {
+              setExporting(true);
+              void attempt(commands.diagExportBundle()).then((path) => {
+                if (path !== undefined) setBundlePath(path);
+                setExporting(false);
+              });
+            }}
+          >
+            {exporting
+              ? t("studio.about.exporting")
+              : t("studio.about.exportBundle")}
+          </Button>
+        </div>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+          <p className="text-xs text-white/55">
+            {t("studio.about.feedbackHint")}
+          </p>
+          <Button onClick={() => void attempt(commands.diagOpenFeedback())}>
+            {t("studio.about.feedback")}
+          </Button>
+        </div>
       </Card>
 
       <h3 className="mt-6 mb-2 text-sm font-semibold">

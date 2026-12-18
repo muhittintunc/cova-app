@@ -3,6 +3,7 @@
 pub mod ai;
 pub mod app;
 pub mod bridge;
+pub mod diag;
 pub mod island;
 pub mod license;
 pub mod media;

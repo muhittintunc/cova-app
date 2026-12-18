@@ -144,7 +144,9 @@ describe("Genel: kenar ve yatay konum", () => {
         patch: { general: { horizontalOffset: 1 } },
       });
     });
-    fireEvent.change(screen.getByLabelText("Kenar"), { target: { value: "top" } });
+    fireEvent.change(screen.getByLabelText("Kenar"), {
+      target: { value: "top" },
+    });
     await waitFor(() => {
       expect(fake.called("settings_update").at(-1)?.args).toEqual({
         patch: { general: { dockEdge: "top" } },
@@ -155,7 +157,11 @@ describe("Genel: kenar ve yatay konum", () => {
   it("sürüklenmiş ara konum özel olarak görünür", async () => {
     fake.reply("settings_get", {
       ...settingsFixture,
-      general: { ...settingsFixture.general, horizontalOffset: 0.27, dockEdge: "top" },
+      general: {
+        ...settingsFixture.general,
+        horizontalOffset: 0.27,
+        dockEdge: "top",
+      },
     });
     await mount();
     const pos = screen.getByLabelText<HTMLSelectElement>("Yatay konum");
@@ -234,7 +240,9 @@ describe("Lisans", () => {
       "Pro denemesi bitti",
     );
     fireEvent.click(screen.getByTestId("upgrade-license"));
-    expect(document.activeElement).toBe(screen.getByLabelText("Lisans anahtarı"));
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("Lisans anahtarı"),
+    );
   });
 
   it("kilitli tema ve modül satırlarındaki Pro'ya Geç Lisans sayfasına götürür", async () => {
@@ -259,7 +267,9 @@ describe("İlk açılış sihirbazı", () => {
       fireEvent.click(screen.getByRole("button", { name: "İleri" }));
     }
     expect(screen.queryByRole("button", { name: "Atla" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Cova'yı kullanmaya başla" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cova'yı kullanmaya başla" }),
+    );
     await waitFor(() => {
       expect(fake.called("onboarding_finish")).toHaveLength(1);
     });
@@ -329,6 +339,51 @@ describe("Odak Stüdyosu ve ilk dosya adımı (§26)", () => {
       fireEvent.click(screen.getByRole("button", { name: "İleri" }));
     }
     expect(screen.getByRole("status").textContent).not.toContain("Pro");
-    expect(screen.getByRole("button", { name: "Örnek bir not bırak" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Örnek bir not bırak" }),
+    ).toBeTruthy();
+  });
+});
+
+describe("Hakkında: tanılama ve geri bildirim (Adım 1/3)", () => {
+  it("tanılama paketini dışa aktarır ve kaydedilen yolu gösterir", async () => {
+    await mount("#/about");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tanılama Paketini Dışa Aktar" }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Paket kaydedildi:/).textContent).toContain(
+        "cova-tanilama-20261218-081000.zip",
+      );
+    });
+    expect(fake.calls.some((c) => c.cmd === "diag_export_bundle")).toBe(true);
+  });
+
+  it("paket yazılamazsa hatayı gösterir ve yol göstermez", async () => {
+    fake.reply(
+      "diag_export_bundle",
+      new Error("paket yazılamadı: PermissionDenied"),
+    );
+    await mount("#/about");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tanılama Paketini Dışa Aktar" }),
+    );
+    await waitFor(() => {
+      expect(useStudio.getState().error).not.toBeNull();
+    });
+    expect(screen.queryByText(/Paket kaydedildi:/)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Tanılama Paketini Dışa Aktar" }),
+    ).not.toHaveProperty("disabled", true);
+  });
+
+  it("geri bildirim düğmesi tarayıcı komutunu çağırır", async () => {
+    await mount("#/about");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sorun Bildir / Geri Bildirim" }),
+    );
+    await waitFor(() => {
+      expect(fake.calls.some((c) => c.cmd === "diag_open_feedback")).toBe(true);
+    });
   });
 });

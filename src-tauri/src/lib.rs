@@ -6,6 +6,7 @@ mod ai_stats_window;
 mod autostart;
 mod bridge;
 mod commands;
+mod diagnostics;
 mod error;
 mod focus_window;
 mod i18n;
@@ -114,10 +115,39 @@ pub(crate) fn toggle_island(app: &AppHandle) {
 }
 
 fn init_tracing() {
+    use tracing_subscriber::prelude::*;
+
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    // Adım 1/3: günlükler maskelenerek günlük dönen dosyalara da yazılır.
+    let dir = diagnostics::log_dir();
+    let removed = diagnostics::prune(&dir, cova_core::diag::utc_day(diagnostics::now_secs()));
+    let file = diagnostics::RollingLog::open(dir).ok();
+    let file_layer = file.as_ref().map(|log| {
+        tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_writer(diagnostics::LogSink(std::sync::Arc::clone(log)))
+    });
     // Testlerde veya ikinci çağrıda zaten kurulu olabilir; sorun değildir.
-    let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
+    let _ = tracing_subscriber::registry()
+        .with(filter)
+        .with(tracing_subscriber::fmt::layer())
+        .with(file_layer)
+        .try_init();
+    if file.is_none() {
+        tracing::warn!("günlük klasörü açılamadı; günlükler yalnızca konsola yazılıyor");
+    }
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        old_logs_removed = removed,
+        "Cova başlıyor"
+    );
+    // Beklenmeyen çökmeler de günlüğe düşsün; mesaj yazıcıda maskelenir.
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        tracing::error!("beklenmeyen hata: {info}");
+        previous(info);
+    }));
 }
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -296,6 +326,8 @@ pub fn run() {
             commands::bridge::bridge_cancel_pairing,
             commands::bridge::bridge_unpair,
             commands::app::app_info,
+            commands::diag::diag_export_bundle,
+            commands::diag::diag_open_feedback,
             commands::app::dev_set_mock_scenario,
             commands::studio::settings_open_window,
             commands::studio::focus_open_window,

@@ -171,6 +171,9 @@ export class FakeTransport implements Transport {
         { name: "DISPLAY1", primary: true, width: 2560, height: 1440 },
       ],
       app_autostart_state: false,
+      diag_export_bundle:
+        "C:\\Users\\demo\\Downloads\\cova-tanilama-20261218-081000.zip",
+      diag_open_feedback: null,
     };
     const o = this.overrides.get(cmd);
     const value =
