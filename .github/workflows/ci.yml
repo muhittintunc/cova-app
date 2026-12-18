@@ -95,6 +95,7 @@ jobs:
           name: cova-windows-test
           path: |
             target/release/cova.exe
+            target/release/cova.pdb
             extensions/cova-claude-bridge/dist/
           if-no-files-found: error
           retention-days: 14

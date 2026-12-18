@@ -52,4 +52,5 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 panic = "abort"
-strip = true
+strip = false
+debug = "line-tables-only"
