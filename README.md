@@ -1,4 +1,28 @@
-# Cova
+<p align="center">
+  <img src="src-tauri/icons/128x128@2x.png" width="128" alt="Cova logosu">
+</p>
+
+<h1 align="center">Cova</h1>
+
+<p align="center">
+  Görev çubuğundan kafasını uzatan, gözleriyle fareni izleyen minik bir masaüstü asistanı.<br>
+  Medya, hızlı not, pano, odak sayacı ve açık uygulamalar arasında geçiş tek bir küçük adada.
+</p>
+
+<p align="center">
+  <a href="https://github.com/muhittintunc/cova-app/releases/latest"><b>⬇ Cova'yı indir (Windows 11)</b></a>
+</p>
+
+## Hızlı kurulum
+
+1. [Son sürüm sayfasından](https://github.com/muhittintunc/cova-app/releases/latest)
+   `Cova_..._x64-setup.exe` dosyasını indir ve çalıştır (yönetici izni istemez).
+2. Windows **"Windows bilgisayarınızı korudu"** derse: **Ek bilgi > Yine de çalıştır**.
+   Uygulama henüz kod imzası taşımadığı için bu uyarı normaldir.
+3. Cova görev çubuğunun hemen üstünde belirir. Üzerine gel, açılsın.
+4. Tüm özellikler için: **Ayarlar > Lisans > Tüm Pro özellikleri aç**.
+
+---
 
 Windows 11 için görev çubuğunun üst çizgisinden kafasını uzatan minik bir yaratık
 (cova: koy, küçük mağara girintisi). Boştayken yalnızca ~64×16 px'lik simsiyah bir
@@ -40,8 +64,8 @@ Tasarım kararlarının tamamı [`ARCHITECTURE.md`](ARCHITECTURE.md) içindedir.
 Gereken: Windows 11 (22H2 veya sonrası) ve Microsoft Edge WebView2 (Windows 11'de
 hazır gelir).
 
-1. GitHub'da **Actions > release-windows** iş akışının son çalışmasını aç.
-2. `cova-windows-installers` artifact'ını indir ve zip'i aç. İçinde:
+1. [Son sürüm sayfasını](https://github.com/muhittintunc/cova-app/releases/latest) aç.
+2. Gereken dosyayı indir:
    - `Cova_0.1.0_x64-setup.exe`: NSIS kurulumu (yönetici izni istemez, önerilen)
    - `Cova_0.1.0_x64_tr-TR.msi` / `..._en-US.msi`: WiX kurulumu (kurumsal dağıtım için)
    - `cova-claude-bridge.zip`: tarayıcı uzantısı
