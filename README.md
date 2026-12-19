@@ -13,6 +13,23 @@
   <a href="https://github.com/muhittintunc/cova-app/releases/latest"><b>⬇ Cova'yı indir (Windows 11)</b></a>
 </p>
 
+## Nasıl görünür
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/ekran/ada-normal.jpg" width="360" alt="Cova: yeşil gözler, Chrome açık, Claude kullanımı yüzde 10"></td>
+    <td align="center"><img src="docs/ekran/ada-limit-dolu.jpg" width="360" alt="Cova: kırmızı gözler, Claude kullanımı yüzde 100"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Her şey yolunda: yeşil gözler, öndeki uygulama ve Claude kullanımı</sub></td>
+    <td align="center"><sub>Limit doldu: gözler kırmızıya döner</sub></td>
+  </tr>
+</table>
+
+Cova görev çubuğunun hemen üstünde, yarım daire bir mağaradan bakan iki gözdür.
+Gözler fareyi izler ve duruma göre renk değiştirir. Üzerine gelince ada açılır:
+**Asistan**, **Uygulama**, **Medya**, **AI**, **Raf**, **Pano** ve **Sistem** sekmeleri tek yerde.
+
 ## Hızlı kurulum
 
 1. [Son sürüm sayfasından](https://github.com/muhittintunc/cova-app/releases/latest)
